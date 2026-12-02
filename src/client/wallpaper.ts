@@ -1720,13 +1720,17 @@ export const PRODUCED_RULE =
   // same attribute either way; the turn row's own fill moved at `0.2.0-rc.2`, which
   // is the alpha arm's business, not this list's.
   //
-  // Inline `code` chips (:not(pre)>code) ride the frost as well: they are the one
-  // produced surface a reader sees mid-sentence, and leaving them opaque while the
-  // block behind them faded made them look pinned to the wallpaper instead of part
-  // of it. They are display:inline-flex, so the promotion risk is real — the
-  // compact markdown variant ([data-markdown-variant="compact"], used by the
-  // reasoning rows) resets display to `inline`, where a frost would fragment
-  // across line boxes, so that context opts back out.
+  // Inline `code` chips (:not(pre)>code) are intentionally EXCLUDED from
+  // `backdrop-filter`: when an inline `code` element is laid out as
+  // `display:inline` (host `[data-markdown-variant="compact"]`, or third-party
+  // prose surfaces like `dsh-genui` `table.wrap: true`) and wraps across lines,
+  // Chromium computes `backdrop-filter` over the UNION bounding box of all its
+  // line fragments and promotes the element into its own stacking context —
+  // painting a frosted rectangle across the whole row that blurs and covers
+  // preceding/following sibling text on the same line. Even for single-line
+  // `inline-flex` chips, the chat card beneath them already carries the frost;
+  // keeping alpha modulation (color-mix below) without a second backdrop-filter
+  // avoids both the cross-line blur mosaic and double-sampling artifacts.
   //
   // The hover preview window ([style*="--dsh-hover-preview-fade"]) is the artifact
   // a produced surface opens: `ui-primitives/HoverCard` portals its card to
@@ -1743,12 +1747,9 @@ export const PRODUCED_RULE =
   '[data-terminal],[data-read],[data-diff],[data-context-injection-body],' +
   '[data-search],[data-web],[class*="_ioCard"],' +
   '[data-inspect],[data-turn-trigger],' +
-  '[style*="--dsh-hover-preview-fade"],' +
-  ':not(pre)>code{' +
+  '[style*="--dsh-hover-preview-fade"]{' +
   '-webkit-backdrop-filter:var(--dsh-any-blur-prod,none);' +
   'backdrop-filter:var(--dsh-any-blur-prod,none)}' +
-  '[data-markdown-variant="compact"] :not(pre)>code{' +
-  '-webkit-backdrop-filter:none;backdrop-filter:none}' +
   // ── dsh-better-sidebar workbench [data-dsh-bottom-panel] ──────────────────
   // The third-party bottom panel is a produced surface by nature — it opens the
   // artifact a conversation row points at — so since 0.3.2 the produced pair owns

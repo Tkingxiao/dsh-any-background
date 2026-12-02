@@ -318,6 +318,20 @@ try {
     assert.ok(clientBundle.includes(`'${channel}'`) || clientBundle.includes(`"${channel}"`),
       `channel ${channel} is routed by the node half but has no adapter in lib/client.js (§D)`)
   }
+  // Inline `code` chips (:not(pre)>code) must never receive backdrop-filter:
+  // when laid out as `display:inline` and wrapped across lines (e.g. prose
+  // tables in dsh-genui or compact markdown), Chromium frosts the union
+  // bounding box across lines and obscures sibling text on the same line.
+  assert.doesNotMatch(
+    clientBundle,
+    /:not\(pre\)>code\{[^}]*backdrop-filter:var\(--dsh-any-blur-prod/,
+    'lib/client.js must not apply backdrop-filter to :not(pre)>code (cross-line blur mosaic)',
+  )
+  assert.match(
+    clientBundle,
+    /:not\(pre\)>code\{background-color:color-mix\(/,
+    'lib/client.js must retain alpha modulation (color-mix) for :not(pre)>code',
+  )
 
   originalWarn('smoke: PASS — settings, profiles, rotation pool, the upload fence, and the version gate round-trip through disk')
 } finally {
