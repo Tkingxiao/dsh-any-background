@@ -1,5 +1,5 @@
 /**
- * Adapter for the DSH `0.2.3` patch line, verified at `0.2.3-alpha.2`.
+ * Adapter for the DSH `0.2.3` patch line, verified through `0.2.3-alpha.3`.
  *
  * A third MINOR line opened, and the answer it gives is the `0.2.2` folder's.
  * As with the previous line boundary, that is a claim this file has to earn
@@ -121,6 +121,29 @@
  * this line. State that plainly in any issue reply instead of implying a
  * real-host smoke ran.
  *
+ * RE-CHECKED AT `0.2.3-alpha.3` FROM TAGGED SOURCE (2026-12-02).
+ *   - `ui-primitives/src/client/MenuSurface.module.css` is an unchanged rename
+ *     of the former root source: the isolated surface, z-minus-one material,
+ *     menu fill token and material backdrop filter retain their ownership.
+ *   - `modules/src/client/system.ts` resolves exact registered ids first and
+ *     still accepts root /client aliases. `store/src/index.ts` re-exports the
+ *     client entry, so runtime.ts's root store require remains valid.
+ *   - `ui-renderer/src/client/styles/document-styles.ts` still emits
+ *     style[data-plugin][data-path]. CSS scoping is opt-in via isolation.style;
+ *     this plugin does not opt in, so its global theme rules remain global.
+ *   - `settings.section`, the theme service methods, header slot keys and
+ *     dockkit markers used here remain present. The new settings.general group
+ *     slots are not registrations this plugin makes.
+ *   - The macOS fullscreen fill in AppFrame.module.css reads the existing
+ *     --dsw-specific-sidebar-fill; the sidebar opacity group already owns it.
+ *     Drawer z-71 still outranks our lift/reset by specificity (see v0-2-2).
+ *   - Web manifests now request React 19; the optional peer accepts React 18
+ *     and 19. This source check does not claim a React 19 runtime boot.
+ * These are source checks, supplemented by a browser fixture using tagged host
+ * CSS and the plugin's real blur functions. No complete alpha.3 host, live RPC
+ * or native desktop shell was booted for this review. See
+ * docs/compat-review-2026-12-02.md for results and their limits.
+ *
  * @module
  */
 import {
@@ -145,7 +168,7 @@ function panelFragments(): PanelFragments {
 
 export function createAdapter(host: HostInfo): HostAdapter {
   return {
-    id: '0.2.3-alpha.1…alpha.2',
+    id: '0.2.3-alpha.1…alpha.3',
     channel: '0.2.3',
     host,
     panelFragments,

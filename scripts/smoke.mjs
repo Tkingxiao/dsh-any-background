@@ -283,6 +283,7 @@ try {
   const verified = Object.keys(manifest.dsh.compatibility.dshReleases)
   assert.ok(verified.length > 0, 'dshReleases names no verified host build')
   for (const [where, range] of Object.entries(gateStrings)) {
+    assert.equal(range, manifest.engines.dsh, `${where} disagrees with the enforced host gate`)
     for (const release of verified) {
       assert.ok(range.split(' || ').includes(release), `${where} does not name verified build ${release}`)
     }
@@ -301,6 +302,8 @@ try {
     assert.equal(spec, range,
       `pnpm-lock.yaml disagrees with package.json for ${name} — CI's --frozen-lockfile install fails and the release never reaches npm (§C)`)
   }
+  const reactSpec = /\n      react:\n[ ]*specifier: (.+)/.exec(importers.replaceAll('\r\n', '\n'))?.[1]?.trim()
+  assert.equal(reactSpec, manifest.peerDependencies.react, 'React peer range must also match the lock importer')
   // Each verified build must route to an adapter folder, through a channel the
   // client bundle actually carries — a `SUPPORTED_RELEASES` row whose channel has
   // no folder is a runtime crash the type system cannot see from here.
@@ -318,6 +321,7 @@ try {
     assert.ok(clientBundle.includes(`'${channel}'`) || clientBundle.includes(`"${channel}"`),
       `channel ${channel} is routed by the node half but has no adapter in lib/client.js (§D)`)
   }
+
   // Inline `code` chips (:not(pre)>code) must never receive backdrop-filter:
   // when laid out as `display:inline` and wrapped across lines (e.g. prose
   // tables in dsh-genui or compact markdown), Chromium frosts the union

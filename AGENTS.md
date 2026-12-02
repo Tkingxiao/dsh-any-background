@@ -176,6 +176,10 @@ npm test                            # bundle + 客户端纯状态（按图构图
   归位 `z-index:auto` 与 `isolation:auto`——钉着 z-index 的列仍是层叠上下文，对话框会困在列里被
   overlay 压住。验证走 §4.2 mock（类落位 / computed z-index / dialog 豁免往返）+ §4.3 真机 A/B
   （旧包复现悬出段发糊、新包清晰，两次截图对照）。
+- v0.5.2（PR #44）：第三方内容的 `:not(pre)>code` 可能以 `display:inline` 跨行；直接挂
+  磨砂会覆盖相邻正文。所有行内代码退出产出物磨砂组，保留底色 alpha 与描边，不能假定其下
+  总有已磨砂卡片。检查跨行 / 单行 inline-flex / compact 均无独立磨砂、40% alpha 与 1px
+  描边仍生效、块级 pre 仍磨砂；可选旧源码对比还要确认尾随正文像素恢复（§4.2）。
 
 ### G. 认领 / 误认领（谁的表面归谁）
 
@@ -438,7 +442,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 | 任何配置键（增/改名/改默认） | §2-A 五处 + `scripts/smoke.mjs` 断言 + `utils/presets.ts` 是否要带 + i18n 标签 + `ProfileAppearance`（要不要进 Profile） |
 | 一条 CSS 规则（`wallpaper.ts` 常量） | `styles.ts` 里的**位置**（谁该赢）、优先级、`0` 与"未设置"两种取值各画出什么（§E 第 2 行） |
 | 认领 / 标记逻辑 | 单一持有者摘除、空态排除、portal 与就地两种形状、误认领邻居（dockkit / antd / 输入位）、teardown 能摘干净（§O） |
-| 磨砂（任何 `backdrop-filter`） | 是否压在宿主部件上（三宗罪）、模态撤隔离、`0` 的语义、宿主同名令牌是否被覆盖；磨砂列若带提层（`dab-part-blur-side`），overlay(z-20)/模态豁免（z-index 与 isolation 同进同退）/portal 层的次序要逐个核对（§2-F v0.4.2） |
+| 磨砂（任何 `backdrop-filter`） | 是否压在宿主部件上（三宗罪）、模态撤隔离、`0` 的语义、宿主同名令牌是否被覆盖；磨砂列若带提层（`dab-part-blur-side`），overlay(z-20)/模态豁免（z-index 与 isolation 同进同退）/portal 层的次序要逐个核对（§2-F v0.4.2）；行内代码还要覆盖跨行正文、单行胶囊与 compact，保留 alpha / 描边及块级磨砂（PR #44） |
 | 版本事实（新宿主） | §C 五处（含 `pnpm-lock.yaml` 的 importer `specifier`，漏了它 release 会发得出但 npm 发不出去）+ §D 三处（跨线另开目录见 §D）+ `dshReleases` + README 兼容性段 + `npm test` 第 8 步的门禁机检会跟着红 |
 | 被接管令牌的语义（`--dsw-alias-bg-base` / `-layer-*` / `--dsw-specific-*`），或新接入一个会画表面的第三方插件 | §2-V 十二条：grep 遍宿主**与已装第三方插件的产物表**找消费者、对方自带对策（glass）就排除、钉值钉在令牌上而不是 `background`、多条吸顶带合成一块（合并与否由 z 阶梯决定）、颜色跟主题只有密度钉死、磨砂能否压在它身上按 §2-F 逐个数、选择器每个名字都要 0 命中宿主才算数；**外加第 12 条**：三条豁免臂（dialog / 行菜单 / registry）各自的令牌清单逐个核，能按语义钉的不要按名字钉 |
 | 滑块 / 选择器 UI | `onInput` 与 `onChange` 两条路径都落值；`metaRev` 订阅；禁用态与越界值；双语标签 |
@@ -471,8 +475,10 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
    注意哈希比的是**产物**，包名与版本号仍会变（`package.json` 里的 monorepo 内部 pin），
    所以比对要显式跳过 `package.json`。
 
-1. **`npm test`（宿主半侧真机）** —— 唯一能证明"配置真的落盘、真的读回、Profile 真的带"。
-   它用一个临时 `DSH_HOME` 起真实 `lib/index.js` + 真 HTTP，不触碰本机 `~/.dsh`。
+1. **`npm test`（真实插件宿主半侧 + 模拟宿主上下文）** —— 能证明"配置真的落盘、真的读回、Profile 真的带"。
+   它用一个临时 `DSH_HOME` 起真实 `lib/index.js` + 真 HTTP，不触碰本机 `~/.dsh`；
+   `ctx` 是测试替身，不是完整 DSH 进程，不能把这项测试称为真实宿主启动 / 门禁集成测试。
+   `compat-check.mjs` 另从真实 `channel.ts` 检查已登记版本的 exact 路由、未知版本回退，以及声明清单一致性。
    *不能*证明任何视觉 / CSS。
 
 2. **浏览器 mock（file:// 页 + 真实生成样式表）** —— 把 `buildStaticStyles()` 和宿主安装产物里的
@@ -485,6 +491,11 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
    **rAF 不触发**（要么先把 rAF 换成 `setTimeout`，要么像 v0.3.9 那样让代码不依赖绘制）。
    无内置浏览器时，headless Chrome 的 `--dump-dom` 可替代：把结果写进 DOM 再读取，可覆盖
    本路径的全部用途（v0.4.2 审计即以此完成）。
+   新增的可选 `node scripts/compat-browser-check.mjs <宿主源码目录> <输出目录> [before-wallpaper.ts]`
+   读取注册表中的各 tag 布局 CSS，用独立 Chrome 和插件真实函数检查列定位、抽屉层叠、模糊清理。
+   宿主 checkout 的 `apps/web` 需已装 Playwright / lightningcss。默认验证当前代码的 PR #44 行为回归；
+   可选修复前源码只用于临时 bundle 对比，不会覆盖工作树。截图与数值写入指定目录，固定用例的
+   像素对比能验证其正文遮挡恢复，不能推广为完整宿主 / 原生桌面测试。
    **mock 覆盖不到的两类**（v0.4.2 都是先过了 mock、后在真宿主上才抓到的）：
    ① **页面上同类节点有多少**——mock 只挂一张宿主样式的表，真实 `<head>` 里是
    **172 张 `style[data-plugin]`，其中 157 张属于 `@deepseek-ai/`**：任何"按标记遍历第三方"
@@ -499,8 +510,9 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
    ./node_modules/.bin/dsh dabtest --no-open --port <空闲端口> > web.log 2>&1
    # web.log 里那行 "dsh web: http://127.0.0.1:<port>/?token=…" 才是可访问地址（裸访问是 401）
    ```
-   纪律：① 测前 `cp ~/.dsh/.dsh-any-background-data/theme-config.json` 备份，测后逐字节还原并核对
-   （**拖滑块就是改用户配置**）；② 只终止**自己**启动的端口进程；③ 服务端 9ms 有响应而 CDP 全超时 =
+   纪律：① 优先用临时 `DSH_HOME` 与独立 profile 链接本地插件（PR #44 在 `0.2.2-rc.5` 上已走通），
+   完全隔离真实主题配置；若使用用户目录，测前备份 `~/.dsh/.dsh-any-background-data/theme-config.json`，
+   测后逐字节还原并核对（**拖滑块就是改用户配置**）；② 只终止**自己**启动的端口进程；③ 服务端 9ms 有响应而 CDP 全超时 =
    浏览器标签页卡死，不要误判为插件死循环（与已提交版本做 A/B 可以区分，v0.3.9 即以此排除）；
    ④ 要看改的是哪张表，读 `style[data-plugin=…]` 系列（§0 末行）。
    页面内交互（悬停出 tooltip、拖滑块）可用独立 headless Chrome + CDP（`Input.dispatchMouseEvent`）

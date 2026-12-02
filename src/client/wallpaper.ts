@@ -1720,17 +1720,9 @@ export const PRODUCED_RULE =
   // same attribute either way; the turn row's own fill moved at `0.2.0-rc.2`, which
   // is the alpha arm's business, not this list's.
   //
-  // Inline `code` chips (:not(pre)>code) are intentionally EXCLUDED from
-  // `backdrop-filter`: when an inline `code` element is laid out as
-  // `display:inline` (host `[data-markdown-variant="compact"]`, or third-party
-  // prose surfaces like `dsh-genui` `table.wrap: true`) and wraps across lines,
-  // Chromium computes `backdrop-filter` over the UNION bounding box of all its
-  // line fragments and promotes the element into its own stacking context —
-  // painting a frosted rectangle across the whole row that blurs and covers
-  // preceding/following sibling text on the same line. Even for single-line
-  // `inline-flex` chips, the chat card beneath them already carries the frost;
-  // keeping alpha modulation (color-mix below) without a second backdrop-filter
-  // avoids both the cross-line blur mosaic and double-sampling artifacts.
+  // Inline `code` can wrap in third-party content: its backdrop filter can then
+  // cover sibling prose across line boxes (PR #44). Keep all inline code out of
+  // this frost group; its alpha and produced stroke remain independently owned.
   //
   // The hover preview window ([style*="--dsh-hover-preview-fade"]) is the artifact
   // a produced surface opens: `ui-primitives/HoverCard` portals its card to
@@ -1796,7 +1788,7 @@ export const PRODUCED_RULE =
   '[data-code-block-content]{' +
   '--shiki-background:color-mix(in srgb,var(--dsw-alias-markdown-code-block,var(--dsl-code-block-background,transparent)) var(--dsh-any-prod-pct,100%),transparent)}' +
   // Inline markdown `code` chips: the host's own selector shape, so the chip
-  // keeps its token color and only loses alpha (plus the shared frost).
+  // keeps its token color with adjustable alpha and no independent frost.
   ':not(pre)>code{' +
   'background-color:color-mix(in srgb,var(--dsw-alias-markdown-inline-code,transparent) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   '[data-composer-chip]>*{' +

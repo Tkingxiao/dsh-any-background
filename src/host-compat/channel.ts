@@ -85,6 +85,10 @@ export const SUPPORTED_RELEASES: readonly SupportedRelease[] = [
   { channel: '0.2.1', release: '0.2.1-rc.4' },
   { channel: '0.2.1', release: '0.2.1-rc.5' },
   { channel: '0.2.2', release: '0.2.2-alpha.2' },
+  // alpha.3 adds a drawer mask before the three columns. The rightbar anchor
+  // still resolves them, and the host's drawer z-71 beats our sidebar lift.
+  // Source re-check: see the alpha.3 block in `v0-2-2/adapter.ts`.
+  { channel: '0.2.2', release: '0.2.2-alpha.3' },
   // Same line, re-read on a REAL 0.2.2-rc.1 host (not just artifacts): the plugin
   // loads, `read` answers `version: 0.2.2-rc.1 / channel: 0.2.2`, and every rule
   // INPUT the folder speaks for still resolves. Three evidence literals moved —
@@ -111,6 +115,10 @@ export const SUPPORTED_RELEASES: readonly SupportedRelease[] = [
   // two-line app-boot resolver edit, so both rows name the same facts.
   { channel: '0.2.3', release: '0.2.3-alpha.1' },
   { channel: '0.2.3', release: '0.2.3-alpha.2' },
+  // alpha.3 moves primitive sources under /client and adds opt-in stylesheet
+  // isolation. Public root imports, menu paint and style[data-plugin] survive;
+  // see `v0-2-3/adapter.ts` for the source-only verification boundary.
+  { channel: '0.2.3', release: '0.2.3-alpha.3' },
 ]
 
 /** How the chosen adapter relates to the release that was detected. Reported so a

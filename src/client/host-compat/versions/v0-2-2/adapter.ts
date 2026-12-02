@@ -148,6 +148,16 @@
  *     every `<style>` mutation. The third-party scanner keys on
  *     `style[data-plugin]`, which BOTH generations carry, so detection holds.
  *
+ * RE-CHECKED AT `0.2.2-alpha.3` FROM TAGGED SOURCE (2026-12-02).
+ * `ui-layout/src/client/AppFrame.tsx` inserts `[data-sidebar-mask]` BEFORE
+ * sidebar/center/rightbar, so `discoverParts`' rightbar-relative offsets still
+ * identify the three columns. In `AppFrame.module.css`, the drawer selector
+ * `.frame[data-sidebar-drawer] .sidebarCol` has specificity (0,3,0): its z-71
+ * beats both our z-1 lift (0,1,0) and dialog reset (0,2,0), above the z-70 mask.
+ * No drawer-specific override is needed. Menu fill/filter tokens, header slots,
+ * dockkit markers and the app-boot gate retain the contracts above. This tag
+ * was source-read; it was not booted as a complete host in this review.
+ *
  * @module
  */
 import {
@@ -170,7 +180,7 @@ function panelFragments(): PanelFragments {
 
 export function createAdapter(host: HostInfo): HostAdapter {
   return {
-    id: '0.2.2-alpha.2…rc.3',
+    id: '0.2.2-alpha.2…rc.5',
     channel: '0.2.2',
     host,
     panelFragments,

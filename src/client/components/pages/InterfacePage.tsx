@@ -21,8 +21,8 @@ interface PartDef {
   isTrajectory?: boolean
   /** The host's own right Sidebar column: opacity + blur. */
   isPanel?: boolean
-  /** Produced/highlight surfaces — code blocks, inline code, produced chips and
-   *  the dsh-better-sidebar workbench: opacity + blur. */
+  /** Produced/highlight surfaces: opacity + blur for blocks and artifacts;
+   *  inline code keeps opacity without independent blur (PR #44). */
   isProduced?: boolean
   /** Header popovers (Agent Team panel + background-job list): opacity + blur. */
   isHeader?: boolean
