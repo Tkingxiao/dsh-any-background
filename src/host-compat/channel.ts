@@ -119,6 +119,9 @@ export const SUPPORTED_RELEASES: readonly SupportedRelease[] = [
   // isolation. Public root imports, menu paint and style[data-plugin] survive;
   // see `v0-2-3/adapter.ts` for the source-only verification boundary.
   { channel: '0.2.3', release: '0.2.3-alpha.3' },
+  // alpha.4 keeps the row/slot/token markers. Its open sidebar drawer now uses
+  // transform:none, preserving fixed popovers outside the column clip.
+  { channel: '0.2.3', release: '0.2.3-alpha.4' },
 ]
 
 /** How the chosen adapter relates to the release that was detected. Reported so a

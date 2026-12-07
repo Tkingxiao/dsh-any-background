@@ -5,7 +5,10 @@ import { hsvToHsl, hslToRgb, hslToHsv, rgbToHex } from '../../utils/color'
 import { ColorWheel } from '../ColorWheel'
 import { ColorInputs } from '../ColorInputs'
 import { ColorPicker } from '../ColorPicker'
-import { PipetteIcon, SparkleIcon } from '../icons'
+import { PipetteIcon, SparkleIcon, RefreshIcon } from '../icons'
+import { LiveSlider } from '../LiveSlider'
+import { cfg } from '../../state'
+import { taskHighlightColor } from '../../task-highlight'
 
 /** Curated quick-pick hues (HSL, s .72 l .55). */
 const SWATCHES: Array<[number, number, number]> = [
@@ -20,6 +23,8 @@ export function ColorPage({ p, notify }: { p: ThemeSectionProps; notify: (msg: s
   const storeUrl = useStore((s: ThemeStoreState) => s.url)
   const schemeOverride = useStore((s: ThemeStoreState) => s.schemeOverride)
   const color = useStore((s: ThemeStoreState) => s.color)
+  const metaRev = useStore((s: ThemeStoreState) => s.metaRev)
+  void metaRev
   const [pickerOpen, setPickerOpen] = useState(false)
   const [extracting, setExtracting] = useState(false)
 
@@ -106,6 +111,31 @@ export function ColorPage({ p, notify }: { p: ThemeSectionProps; notify: (msg: s
             )
           })}
         </div>
+      </section>
+
+      <section className="dab-card dab-rise dab-task-highlight" style={{ '--d': 4 } as CSSProperties}>
+        <div className="dab-part-name dab-task-title">{t('taskHighlightTitle')}</div>
+        {([
+          ['color', 'done', 'taskHighlightColor', 'taskHighlightAuto'],
+          ['noticeColor', 'warning', 'taskHighlightNoticeColor', 'taskHighlightNoticeAuto'],
+        ] as const).map(([field, state, label, reset]) => (
+          <div className="dab-row-head" key={field}>
+            <span className="dab-slider-label">{t(label)}</span>
+            <div className="dab-task-colors">
+              <input type="color" className="dab-task-color" value={taskHighlightColor(state)}
+                aria-label={t(label)} title={t(label)}
+                onInput={e => p.setTaskHighlight({ [field]: e.currentTarget.value }, true)}
+                onChange={e => p.setTaskHighlight({ [field]: e.currentTarget.value })} />
+              <button type="button" className="dab-icon-btn" aria-label={t(reset)}
+                title={t(reset)} disabled={cfg.taskHighlight[field] === null}
+                onClick={() => p.setTaskHighlight({ [field]: null })}><RefreshIcon size={16} /></button>
+            </div>
+          </div>
+        ))}
+        <LiveSlider label={t('taskHighlightStrength')} min={0} max={100} step={1}
+          def={Math.round(cfg.taskHighlight.opacity * 100)} fmt={v => `${v}%`}
+          onInput={v => p.setTaskHighlight({ opacity: v / 100 }, true)}
+          onChange={v => p.setTaskHighlight({ opacity: v / 100 })} />
       </section>
 
       {/* Forced interface scheme */}

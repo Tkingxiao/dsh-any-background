@@ -1,7 +1,9 @@
 import type { BgState, ThemeConfig, PartOpacities, PartBlurs, PartStrokes, StrokeConfig, BgMode, ProfileEntry, RotationConfig, RotationItem, ScheduleConfig, SchemeOverride, ProfileAppearance, CaptionInkMode, UrlRefreshConfig } from './types'
+import { DEFAULT_TASK_HIGHLIGHT, normalizeTaskHighlight } from '../shared/task-highlight.ts'
 
 export const DEFAULT_CONFIG: ThemeConfig = {
   color: null,
+  taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
   // Defaults sit at mid-scale rather than at "no visible change" (was 0.85 /
   // 0.93 / 1 / 1 with every blur at 0): a fresh install then shows right away
   // that the controls are live, instead of looking inert until each slider is
@@ -74,7 +76,7 @@ export function adoptCaptionInk (v: unknown): CaptionInkMode {
 
 // In-memory mirror of the file-backed store; the UI reads and mutates this,
 // and it is synced to disk via the RPC layer.
-export let cfg: ThemeConfig = { ...DEFAULT_CONFIG, opacities: { ...DEFAULT_CONFIG.opacities }, blurs: { ...DEFAULT_CONFIG.blurs }, strokes: structuredClone(DEFAULT_CONFIG.strokes), bgState: { ...DEFAULT_CONFIG.bgState }, bgStates: {}, videoBgState: { ...DEFAULT_CONFIG.videoBgState } }
+export let cfg: ThemeConfig = { ...DEFAULT_CONFIG, taskHighlight: { ...DEFAULT_CONFIG.taskHighlight }, opacities: { ...DEFAULT_CONFIG.opacities }, blurs: { ...DEFAULT_CONFIG.blurs }, strokes: structuredClone(DEFAULT_CONFIG.strokes), bgState: { ...DEFAULT_CONFIG.bgState }, bgStates: {}, videoBgState: { ...DEFAULT_CONFIG.videoBgState } }
 export let wpImageUrl: string | null = null
 // Retained across background-type switches so coming back to image/video
 // restores the original upload.
@@ -298,6 +300,7 @@ export function rColorScheme(): 'light' | 'dark' {
 export function currentAppearance(): ProfileAppearance {
   return {
     color: cfg.color,
+    taskHighlight: normalizeTaskHighlight(cfg.taskHighlight),
     opacities: { ...rOps() },
     blurs: { ...rBlurs() },
     strokes: rStrokes(),
@@ -316,6 +319,7 @@ export function currentAppearance(): ProfileAppearance {
 /** Apply an appearance snapshot onto cfg (meta fields untouched). */
 export function applyAppearance(ap: ProfileAppearance): void {
   cfg.color = Array.isArray(ap.color) && ap.color.length === 3 ? [...ap.color] as [number, number, number] : null
+  cfg.taskHighlight = normalizeTaskHighlight(ap.taskHighlight)
   cfg.opacities = { ...DEFAULT_CONFIG.opacities, ...(ap.opacities ?? {}) }
   cfg.blurs = { ...DEFAULT_CONFIG.blurs, ...(ap.blurs ?? {}) }
   cfg.strokes = strokesFrom(ap.strokes)
@@ -350,6 +354,7 @@ function adoptProfiles(raw: unknown): ProfileEntry[] {
       createdAt: typeof p.createdAt === 'string' ? p.createdAt : '',
       config: {
         color: Array.isArray(ac.color) && ac.color.length === 3 ? [...ac.color] as [number, number, number] : null,
+        taskHighlight: normalizeTaskHighlight(ac.taskHighlight),
         opacities: { ...DEFAULT_CONFIG.opacities, ...(ac.opacities ?? {}) },
         blurs: { ...DEFAULT_CONFIG.blurs, ...(ac.blurs ?? {}) },
         strokes: strokesFrom(ac.strokes),
@@ -463,6 +468,7 @@ export function adoptConfig(raw: unknown): void {
 
   cfg = {
     color,
+    taskHighlight: normalizeTaskHighlight(c.taskHighlight),
     opacities: {
       bg: num(ops.bg, legacy ?? DEFAULT_CONFIG.opacities.bg),
       sidebar: num(ops.sidebar, legacy !== null ? Math.min(1, legacy + 0.08) : DEFAULT_CONFIG.opacities.sidebar),

@@ -1,4 +1,5 @@
 import type { PartStrokes, ProfileAppearance, StrokeConfig } from '../types'
+import { DEFAULT_TASK_HIGHLIGHT } from '../../shared/task-highlight'
 
 /**
  * Built-in appearance presets. Each bundles the surface parameters a profile
@@ -30,6 +31,7 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     key: 'default',
     appearance: {
       color: null,
+      taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
       opacities: { bg: 0.85, sidebar: 0.93, card: 1, input: 1 },
       blurs: { ...zeroBlurs },
       strokes: zeroStrokes(),
@@ -49,6 +51,7 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     key: 'glass',
     appearance: {
       color: [212, 0.5, 0.38],
+      taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
       opacities: { bg: 0.62, sidebar: 0.55, card: 0.62, input: 0.58 },
       blurs: { ...zeroBlurs, bg: 20, sidebar: 14, card: 12, settings: 20, trajectory: 8, input: 14, panel: 12 },
       strokes: zeroStrokes(),
@@ -68,6 +71,7 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     key: 'minimal',
     appearance: {
       color: null,
+      taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
       opacities: { bg: 0.97, sidebar: 0.97, card: 1, input: 1 },
       blurs: { ...zeroBlurs },
       strokes: zeroStrokes(),
@@ -87,6 +91,7 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     key: 'midnight',
     appearance: {
       color: [262, 0.45, 0.16],
+      taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
       opacities: { bg: 0.5, sidebar: 0.45, card: 0.55, input: 0.6 },
       blurs: { ...zeroBlurs, bg: 24, sidebar: 18, card: 14, settings: 22, trajectory: 10, input: 16, panel: 16 },
       strokes: zeroStrokes(),
@@ -106,6 +111,7 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     key: 'cyber',
     appearance: {
       color: [315, 0.7, 0.22],
+      taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
       opacities: { bg: 0.42, sidebar: 0.5, card: 0.45, input: 0.55 },
       blurs: { ...zeroBlurs, bg: 16, sidebar: 12, card: 10, settings: 18, trajectory: 6, input: 20, panel: 18 },
       strokes: zeroStrokes(),
@@ -125,6 +131,7 @@ export const BUILTIN_PRESETS: BuiltinPreset[] = [
     key: 'warm',
     appearance: {
       color: [28, 0.6, 0.72],
+      taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
       opacities: { bg: 0.92, sidebar: 0.95, card: 1, input: 1 },
       blurs: { ...zeroBlurs },
       strokes: zeroStrokes(),

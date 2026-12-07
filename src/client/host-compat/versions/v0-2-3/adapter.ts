@@ -1,5 +1,5 @@
 /**
- * Adapter for the DSH `0.2.3` patch line, verified through `0.2.3-alpha.3`.
+ * Adapter for the DSH `0.2.3` patch line, verified through `0.2.3-alpha.4`.
  *
  * A third MINOR line opened, and the answer it gives is the `0.2.2` folder's.
  * As with the previous line boundary, that is a claim this file has to earn
@@ -116,10 +116,8 @@
  * at alpha.2; the alpha.1 → alpha.2 diff in the packages under review is the
  * `package.json` versions plus the two-line resolver edit named in the header, so
  * no input can differ between the two rows. No rule input reached zero. This is
- * an artifact/source read only: no 0.2.3 host is installed in the launcher here,
- * so "the plugin loads and answers `read`" is NOT verified on a real process for
- * this line. State that plainly in any issue reply instead of implying a
- * real-host smoke ran.
+ * an artifact/source read only for alpha.1 / alpha.2. The complete alpha.4
+ * host check below does not replace runtime checks of these older builds.
  *
  * RE-CHECKED AT `0.2.3-alpha.3` FROM TAGGED SOURCE (2026-12-02).
  *   - `ui-primitives/src/client/MenuSurface.module.css` is an unchanged rename
@@ -143,6 +141,28 @@
  * CSS and the plugin's real blur functions. No complete alpha.3 host, live RPC
  * or native desktop shell was booted for this review. See
  * docs/compat-review-2026-12-02.md for results and their limits.
+ *
+ * RE-CHECKED AT `0.2.3-alpha.4` FROM TAGGED SOURCE (2026-12-08).
+ * AppFrame retains the three column classes and rightbar anchor; sidebar
+ * occupancy now collapses an empty sidebar, without changing discovery. An
+ * open drawer uses transform:none so fixed popovers escape its overflow clip;
+ * the plugin continues filtering only its underlay, and preserves that value.
+ * Rows.tsx retains session data-row-key and direct leading-slot StateDot;
+ * unread completion / pending interaction / execution error map to native
+ * done / warning / error. SearchResultItem uses a div on alpha.4; its heading
+ * owns the same direct slot. Status highlighting reads those markers, never
+ * selection, folderActive or nested hover-card indicators (issue #45 follow-up).
+ * MenuSurface material, header slots, settings.section, module aliases and
+ * the injected theme/store methods and browser RPC call remain available.
+ * Host requestRejection is gone: RPC/uploads now declare auth:required on
+ * WebServer, while media declares auth:anonymous. The host half retains the
+ * legacy request fence only where that method exists.
+ * Session persistence changes do not affect this plugin's own file-backed RPC.
+ * Complete isolated alpha.4 web boot (Node 24.22.3, bundled React 19.3.1)
+ * passed plugin loading, desktop/mobile settings, color/strength persistence,
+ * reload, zero-strength removal, upload/media and 401/403 admission checks.
+ * No native desktop shell was exercised.
+ * See docs/compat-review-2026-12-08.md for verification and runtime limits.
  *
  * @module
  */
@@ -168,7 +188,7 @@ function panelFragments(): PanelFragments {
 
 export function createAdapter(host: HostInfo): HostAdapter {
   return {
-    id: '0.2.3-alpha.1…alpha.3',
+    id: '0.2.3-alpha.1…alpha.4',
     channel: '0.2.3',
     host,
     panelFragments,

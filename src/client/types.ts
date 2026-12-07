@@ -1,3 +1,5 @@
+import type { TaskHighlight } from '../shared/task-highlight'
+
 export interface ThemeSnapshot {
   preference: string; revision: number
   active: { colorScheme: string; tokens: Record<string, string> }
@@ -129,6 +131,7 @@ export type CaptionInkMode = 'auto' | 'theme' | 'white' | 'black'
  *  Wallpaper files are machine-local and deliberately excluded. */
 export interface ProfileAppearance {
   color: [number, number, number] | null
+  taskHighlight: TaskHighlight
   opacities: PartOpacities
   blurs: PartBlurs
   strokes: PartStrokes
@@ -243,6 +246,7 @@ export interface ColorPalette {
 export interface ThemeConfig {
   /** Saved HSL theme color; null means "use the system theme". */
   color: [number, number, number] | null
+  taskHighlight: TaskHighlight
   /** Per-part main interface opacities. */
   opacities: PartOpacities
   /** Per-part interface blur (px). */
@@ -352,6 +356,7 @@ export interface ThemeSectionProps {
   lit: number
   /** Commit a new color (HSV); the section converts to HSL for storage. */
   setColor: (h: number, s: number, l: number) => void
+  setTaskHighlight: (patch: Partial<TaskHighlight>, preview?: boolean) => void
   /** Point the wallpaper at a serve URL whose bytes are already persisted
    *  (raw upload / URL download / rotation). null removes the stored image. */
   setWpFromServer: (url: string | null, wallpaperKey?: string | null) => void

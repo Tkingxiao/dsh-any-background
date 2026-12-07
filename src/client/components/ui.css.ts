@@ -411,9 +411,18 @@ export const UI_CSS = `
   [data-dab-surface="sidebar"] .dab-types{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 }
 
+.dab-task-colors{display:flex;align-items:center;gap:8px;flex:none}
+.dab-task-colors .dab-icon-btn{display:grid;place-items:center;width:32px;height:32px;padding:0;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
+.dab-task-colors .dab-icon-btn:disabled{opacity:.4;cursor:default}
+.dab-task-colors .dab-icon-btn:focus-visible,.dab-task-color:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.dab-task-color{width:32px;height:32px;box-sizing:border-box;padding:2px;border:1px solid var(--dsw-alias-border-l2);border-radius:6px;background:transparent;cursor:pointer}
+.dab-task-highlight .dab-row-head{gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dab-task-highlight .dab-part-name{min-width:0;overflow-wrap:anywhere}
+.dab-task-title{margin-bottom:14px}
+
 /* ── responsive & motion preferences ─────────────────────────────────────── */
 @container (max-width:620px){
-  .dab-shell{grid-template-columns:1fr;gap:14px}
+  .dab-shell{grid-template-columns:minmax(0,1fr);gap:14px}
   .dab-nav{position:static;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
   .dab-nav-list{flex-direction:row;overflow-x:auto;scrollbar-width:none}
   .dab-nav-list::-webkit-scrollbar{display:none}

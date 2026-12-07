@@ -25,6 +25,7 @@ const RPC_PATH = '/dsh-any-background'
 // 'dshAnyBackground/<method>', payload)`, which the host transport turns into
 // POST <channel>/<endpoint> with the endpoint repeated as the envelope method.
 const NS = 'dshAnyBackground'
+const legacy = process.argv.includes('--legacy-auth')
 
 const warnings = []
 const originalWarn = console.warn
@@ -35,7 +36,7 @@ const ctx = {
   profileContext: {},
   inject: (_deps, cb) => cb({
     effect: (fn) => { fn() },
-    connection: { requestRejection: () => undefined },
+    connection: legacy ? { requestRejection: req => req.headers['x-smoke-reject'] === '1' ? 403 : undefined } : {},
     webServer: {
       register: (route) => {
         routes.set(route.path, route)
@@ -52,6 +53,11 @@ plugin.apply(ctx)
 // envelope protocol; a plain HTTP relay is all the test needs.
 const prefix = routes.get(RPC_PATH)
 assert.ok(prefix !== undefined, 'plugin did not register its RPC prefix')
+assert.equal(prefix.auth, 'required', 'modern WebServer must authenticate the RPC route')
+for (const route of routes.values()) {
+  assert.equal(route.auth, route.path.endsWith('/upload') || route.path === RPC_PATH ? 'required' : 'anonymous',
+    `${route.path}: writes require authentication; media can load without custom browser headers`)
+}
 
 const server = createServer((req, res) => {
   void prefix.handler(req, res)
@@ -76,6 +82,18 @@ const configFile = join(home, '.dsh-any-background-data', 'theme-config.json')
 const onDisk = () => JSON.parse(readFileSync(configFile, 'utf8'))
 
 try {
+  if (legacy) {
+    for (const route of [RPC_PATH, '/dsh-any-background/wallpaper/upload', '/dsh-any-background/video/upload', '/dsh-any-background/font/upload']) {
+      const rejectedServer = createServer((req, res) => { void routes.get(route).handler(req, res) })
+      await new Promise(resolve => rejectedServer.listen(0, '127.0.0.1', resolve))
+      try {
+        const denied = await fetch(`http://127.0.0.1:${rejectedServer.address().port}${route}`, {
+          method: 'POST', headers: { 'x-smoke-reject': '1' },
+        })
+        assert.equal(denied.status, 403, `${route}: legacy request fence remains enforced`)
+      } finally { await new Promise(resolve => rejectedServer.close(resolve)) }
+    }
+  }
   // 1. A fresh home materializes defaults, including the「标题栏」keys.
   const first = await rpc('read', {})
   assert.equal(first.firstRun, true, 'first read should report firstRun')
@@ -83,6 +101,7 @@ try {
   assert.equal(first.config.headerBarOpacity, 0.5, 'default headerBarOpacity')
   assert.equal(first.config.strokes.headerBar.width, 0, 'default strokes.headerBar')
   assert.equal(first.config.captionInk, 'auto', 'default captionInk')
+  assert.deepEqual(first.config.taskHighlight, { color: null, noticeColor: null, opacity: 0.32 }, 'default task highlight')
   assert.equal(first.config.protectThirdParty, true, 'default protectThirdParty')
   assert.deepEqual(first.config.bgStates, {}, 'default bgStates (no picture framed yet)')
   assert.equal(first.wallpaperKey, null, 'default read: no wallpaper content key')
@@ -94,6 +113,7 @@ try {
       headerBarOpacity: 0.77,
       headerOpacity: 0.33,
       captionInk: 'theme',
+      taskHighlight: { color: '#F80', noticeColor: '#A2F', opacity: 0.7 },
       protectThirdParty: false,
       bgStates: { '0123456789abcdef': { zoom: 1.5, x: 0.4, y: 0.6, iw: 800, ih: 600 } },
       strokes: { headerBar: { width: 2, color: 'theme', customColor: '#123456' } },
@@ -102,6 +122,7 @@ try {
         name: 'Smoke',
         createdAt: '2026-01-01T00:00:00.000Z',
         config: {
+          taskHighlight: { color: '#12ABef', noticeColor: '#F30', opacity: 0.45 },
           blurs: { headerBar: 33, header: 22 },
           headerBarOpacity: 0.9,
           headerOpacity: 0.2,
@@ -119,6 +140,8 @@ try {
   assert.equal(disk.blurs.header, 44, 'disk: existing blurs.header untouched')
   assert.equal(disk.headerOpacity, 0.33, 'disk: existing headerOpacity untouched')
   assert.equal(disk.captionInk, 'theme', 'disk: captionInk')
+  assert.deepEqual(disk.taskHighlight, { color: '#ff8800', noticeColor: '#aa22ff', opacity: 0.7 }, 'disk: highlight normalized and persisted')
+  assert.deepEqual(disk.profiles[0].config.taskHighlight, { color: '#12abef', noticeColor: '#ff3300', opacity: 0.45 }, 'disk: profile highlight kept')
   assert.equal(disk.protectThirdParty, false, 'disk: protectThirdParty')
   assert.deepEqual(disk.bgStates['0123456789abcdef'], { zoom: 1.5, x: 0.4, y: 0.6, iw: 800, ih: 600 }, 'disk: per-picture framing kept')
   assert.equal(disk.profiles.length, 1, 'disk: profile kept')
@@ -136,6 +159,8 @@ try {
   assert.equal(reloaded.config.strokes.headerBar.width, 2, 'read: strokes.headerBar.width')
   assert.equal(reloaded.config.profiles[0].config.blurs.headerBar, 33, 'read: profile headerBar')
   assert.equal(reloaded.config.captionInk, 'theme', 'read: captionInk')
+  assert.deepEqual(reloaded.config.taskHighlight, disk.taskHighlight, 'read: highlight round-trip')
+  assert.deepEqual(reloaded.config.profiles[0].config.taskHighlight, disk.profiles[0].config.taskHighlight, 'read: profile highlight round-trip')
   assert.equal(reloaded.config.protectThirdParty, false, 'read: protectThirdParty')
   assert.deepEqual(reloaded.config.bgStates['0123456789abcdef'], { zoom: 1.5, x: 0.4, y: 0.6, iw: 800, ih: 600 }, 'read: per-picture framing round-trips')
 
@@ -143,6 +168,16 @@ try {
   //    reaching the browser half, where `rCaptionInk` would have to guess again.
   await rpc('writeConfig', { config: { captionInk: 'hot-pink' } })
   assert.equal(onDisk().captionInk, 'auto', 'disk: an unknown captionInk falls back to auto')
+  for (const [raw, expected] of [
+    [{ color: 'red;display:none', noticeColor: 'var(--x)', opacity: '0' }, { color: null, noticeColor: null, opacity: 0.32 }],
+    [{ color: '#ffffff', noticeColor: '#ABC', opacity: 4 }, { color: '#ffffff', noticeColor: '#aabbcc', opacity: 1 }],
+    [{ color: '#000000', opacity: -1 }, { color: '#000000', noticeColor: null, opacity: 0 }],
+    [null, { color: null, noticeColor: null, opacity: 0.32 }],
+  ]) {
+    await rpc('writeConfig', { config: { taskHighlight: raw, profiles: [{ id: 'highlight', config: { taskHighlight: raw } }] } })
+    assert.deepEqual(onDisk().taskHighlight, expected, 'disk: invalid highlight normalized')
+    assert.deepEqual(onDisk().profiles[0].config.taskHighlight, expected, 'disk: invalid profile highlight normalized')
+  }
   //    A boolean switch gets the same treatment: a string is not "truthy means on",
   //    it is an unknown value, and the pin must not silently switch itself off
   //    because some editor wrote `"false"` with quotes.
@@ -337,7 +372,7 @@ try {
     'lib/client.js must retain alpha modulation (color-mix) for :not(pre)>code',
   )
 
-  originalWarn('smoke: PASS — settings, profiles, rotation pool, the upload fence, and the version gate round-trip through disk')
+  originalWarn(`smoke: PASS (${legacy ? 'legacy connection fence' : 'WebServer route auth'}) — settings, profiles, rotation pool, uploads, version gate`)
 } finally {
   console.warn = originalWarn
   await new Promise(resolve => server.close(resolve))

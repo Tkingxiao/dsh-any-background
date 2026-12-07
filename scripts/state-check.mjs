@@ -13,9 +13,30 @@
  */
 import assert from 'node:assert/strict'
 import {
-  cfg, adoptBgStateFor, seedBgStateFor, rememberBgState, adoptConfig,
+  cfg, adoptBgStateFor, seedBgStateFor, rememberBgState, adoptConfig, currentAppearance, applyAppearance,
 } from '../src/client/state.ts'
 import { profileStamp } from '../src/client/utils/date.ts'
+import { normalizeTaskHighlight } from '../src/shared/task-highlight.ts'
+import { zh, en } from '../src/client/i18n.ts'
+
+assert.deepEqual(Object.keys(zh).sort(), Object.keys(en).sort(), 'every UI label has both locales')
+adoptConfig({ taskHighlight: { color: '#F80', noticeColor: '#A2F', opacity: 0.7 } })
+const appearance = currentAppearance()
+assert.deepEqual(appearance.taskHighlight, { color: '#ff8800', noticeColor: '#aa22ff', opacity: 0.7 })
+appearance.taskHighlight.opacity = 0.4
+assert.equal(cfg.taskHighlight.opacity, 0.7, 'profile snapshots do not alias live highlight settings')
+applyAppearance(appearance)
+assert.equal(cfg.taskHighlight.opacity, 0.4, 'profile restores highlight settings')
+applyAppearance({})
+assert.deepEqual(cfg.taskHighlight, { color: null, noticeColor: null, opacity: 0.32 }, 'old profiles receive highlight defaults')
+for (const raw of [null, [], true, { color: 'var(--host)', opacity: NaN }, { opacity: Infinity }]) {
+  assert.deepEqual(normalizeTaskHighlight(raw), { color: null, noticeColor: null, opacity: 0.32 })
+}
+adoptConfig({ profiles: [{ id: 'legacy', config: {} }, { id: 'custom', config: { taskHighlight: { color: '#123', opacity: 0 } } }] })
+assert.deepEqual(cfg.profiles[0].config.taskHighlight, { color: null, noticeColor: null, opacity: 0.32 })
+assert.deepEqual(cfg.profiles[1].config.taskHighlight, { color: '#112233', noticeColor: null, opacity: 0 })
+assert.deepEqual(normalizeTaskHighlight({ color: '#abc', opacity: 0.6 }),
+  { color: '#aabbcc', noticeColor: null, opacity: 0.6 }, 'legacy highlight settings retain color and strength')
 
 const A = 'aaaaaaaaaaaaaaaa'
 const B = 'bbbbbbbbbbbbbbbb'
@@ -90,4 +111,4 @@ assert.match(stamp, /2026/, 'profile stamp carries the year')
 assert.doesNotMatch(stamp, /AM|PM/i, 'profile stamp is 24-hour')
 assert.equal(profileStamp('not-a-date'), '', 'unparseable stamp renders empty')
 
-console.log('state-check: PASS (per-picture framing + profile stamp)')
+console.log('state-check: PASS (task highlight, bilingual labels, per-picture framing + profile stamp)')

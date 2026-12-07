@@ -25,6 +25,8 @@ import { startThirdPartyWatch } from './third-party'
 import { startHeaderPopoverTagging } from './header-tag'
 import { watchDom } from './dom-watch'
 import { rotationDue as sharedRotationDue, pickNextRotationIndex as sharedPickNext, rotationAdvancesLive as sharedRotationAdvancesLive } from '../shared/rotation'
+import { normalizeTaskHighlight } from '../shared/task-highlight'
+import { applyTaskHighlight } from './task-highlight'
 
 export const name = 'dsh-any-background'
 export const inject = ['slots', 'locale', 'theme', 'connection']
@@ -627,6 +629,13 @@ export function apply(ctx: Ctx): void {
     const built: Omit<ThemeSectionProps, 'useStore'> = {
       t: ctx.locale.bind(NS),
       hue: dh, sat: ds, lit: dv,
+      setTaskHighlight: (patch, preview = false) => {
+        cfg.taskHighlight = normalizeTaskHighlight({ ...cfg.taskHighlight, ...patch })
+        applyTaskHighlight()
+        if (preview) return
+        saveConfig()
+        syncMetaNow()
+      },
       setColor: (nh: number, ns: number, nl: number) => {
         const [sh, ss, sl] = hsvToHsl(nh, ns, nl)
         cfg.color = [sh, ss, sl]

@@ -83,6 +83,23 @@ npm test                            # bundle + 客户端纯状态（按图构图
 **防线**：`scripts/smoke.mjs` —— 每加一个键加一条断言（默认值 + 写入落盘 + 重读一致 + 非法值塌回
 默认 + 无 drift 警告）。
 
+**v0.5.3 / issue #45**：`taskHighlight` 是外观值，要同时进入配置、Profile、预设和导出/导入；
+两端共用 `shared/task-highlight.ts` 的六位 HEX / 有限强度归一化，旧配置保留完成色与强度、
+补 `noticeColor:null`。本轮需求明确为完成未读和待处理通知：只认领 `session:` 行或搜索结果
+前导 slot 的原生 `StateDot[data-state=done|warning|error]`；选中、运行、已读、归档及项目行
+不能因此高亮。只查任意后代状态点会误命中 hover 卡片或行操作；搜索行在不同 tag 可为
+button 或 div，fixture 必须从该 tag 的 `Rows.tsx` 读取真实标签及直接子级结构。
+本轮用户视觉复核指出：将强调色混入不透明底板会呈现实心橙块，即使字段叫 opacity 也没有
+透明效果。后续复核指出缩放强度到 `strength * 0.36` 又过淡：强度应直接等于真实 alpha，
+默认 32%，配合低饱和色、2px 状态条、按主题合成底色选黑白文字及明暗方向文字阴影。
+强度 0 撤下整表并清十个自定义属性，卸载同样。更换壁纸的烟测必须实际点击「从背景提取
+主题色」，检查保存的提取结果并使用自动明暗，不能沿用一套旧色或强制暗色后宣称已适配壁纸。
+`compat-browser-check.mjs` 用每个 tag 的真实 Rows CSS 检查状态切换、嵌套非目标、零值、几何
+及半透明 alpha；对比度需按已知底色先合成，不能把 rgba 的 RGB 部分当作最终底色。
+主题表面上的 ≥4.5 不代表任意壁纸上的保证。完整宿主通过原生 owner 发布测试事件，检查
+已读和处理通知后的撤销；用户壁纸截图另做开 / 关高亮像素采样，核对实际透明合成。
+合成事件的验证不等于真实模型请求；抽屉另查 `transform:none` 与 fixed 浮层。
+
 ### B. RPC 通道与端点
 
 **症状**：装了插件后宿主全部 slash 命令 404；或 0.1.5 上设置根本不持久化。
@@ -90,6 +107,12 @@ npm test                            # bundle + 客户端纯状态（按图构图
 **规则**：只用自己作用域的通道 —— `handle('/dsh-any-background')`，**绝不**碰共享 `/api`
 （`13fe424` 事故）；持久化路由要在插件自己的 webServer 作用域注册 prefix 路由并保留 Host/Origin
 鉴权（`d30370e`）。
+
+v0.5.3 核对 0.2.3-alpha.4 完整宿主时发现 `connection.requestRejection` 已移除：RPC 与上传
+必须声明 `auth:'required'`，交给现代 WebServer 的 Host/Origin 与认证检查；媒体显式
+`auth:'anonymous'`，保留普通 img/video/font 加载。仅旧服务存在该方法时继续调用旧围栏，
+不可无条件调用，也不可通过开放写入来规避。`npm test` 两种服务替身各跑一次；真宿主再验
+无凭证写入 401、带有效 cookie 的外域 Origin 403、正常 RPC/上传与媒体加载。
 
 **测试注意**：端点格式是 `dshAnyBackground/<method>`，**URL 尾段和 envelope 的 `method` 两处都要**，
 写成裸方法名会得到 `unknown endpoint`（曾实际触发）。
@@ -257,6 +280,11 @@ teardown 之后要有 `active` 闸门，防止已排队的回调把标记再写�
 `data-windows-titlebar`（桌面壳）、`data-platform='darwin'`（宿主自己清 `.root` 底色、藏 `.fade`
 渐变）、移动端 `dsh-web-mobile` / DSHA（窄视口、`MOBILE_HEADER_RULE`、编辑器触摸手势）、
 以及"官方右侧栏 vs dsh-better-sidebar"两种面板归属。依赖某形态的功能必须**结构探测**，不要假设。
+
+v0.5.3 的完整 alpha.4 窄屏检查发现：单列 `1fr` 的自动最小宽度会被导航内容撑开，
+子页即便 `min-width:0` 也仍会越过容器。单列使用 `minmax(0,1fr)`，让导航在自己的滚动区
+内收缩；`compat-browser-check.mjs` 在 320/390/620/1280px 核对页面和输入框均在容器内。
+仅查控件 `scrollWidth === clientWidth` 不够，还要查相对宿主内容区的左右边界。
 
 ### N. 宿主皮肤注册与主题守护
 
@@ -446,6 +474,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 | 版本事实（新宿主） | §C 五处（含 `pnpm-lock.yaml` 的 importer `specifier`，漏了它 release 会发得出但 npm 发不出去）+ §D 三处（跨线另开目录见 §D）+ `dshReleases` + README 兼容性段 + `npm test` 第 8 步的门禁机检会跟着红 |
 | 被接管令牌的语义（`--dsw-alias-bg-base` / `-layer-*` / `--dsw-specific-*`），或新接入一个会画表面的第三方插件 | §2-V 十二条：grep 遍宿主**与已装第三方插件的产物表**找消费者、对方自带对策（glass）就排除、钉值钉在令牌上而不是 `background`、多条吸顶带合成一块（合并与否由 z 阶梯决定）、颜色跟主题只有密度钉死、磨砂能否压在它身上按 §2-F 逐个数、选择器每个名字都要 0 命中宿主才算数；**外加第 12 条**：三条豁免臂（dialog / 行菜单 / registry）各自的令牌清单逐个核，能按语义钉的不要按名字钉 |
 | 滑块 / 选择器 UI | `onInput` 与 `onChange` 两条路径都落值；`metaRev` 订阅；禁用态与越界值；双语标签 |
+| 任务状态高亮（issue #45 后续需求） | 配置 / Profile / 预设共享归一化；预览只写 CSS 变量，提交才同步 metaRev 与保存；原生前导状态点切换无需 observer；已读 / 处理通知后撤销；核对搜索行真实标签；强度 0 与卸载清十个变量；真实 alpha / 合成像素、用户壁纸与移动抽屉浮层回归 |
 | 取色 / 明暗 | 强制方向 × 主题色明度 × 壁纸 verdict 的 2×2×3 组合；无主题色分支；皮肤注册（§N） |
 | 轮换档位 / 池语义 | 数学只改 `src/shared/rotation.ts`（§0）；给轮换接**新调用点**时逐个数一遍推进者——服务端 `read`、客户端 tick / boot 回退 / 启用开关 / 手动按钮——`reload` 档 `rotationDue` 恒为 true，多接一个就多一处"每次都切"（§2-H v0.4.1） |
 | 上传 / URL 拉取 | 上限与错误回传、MIME 落盘、`revokeObjectURL`、失败不留半个槽位 |

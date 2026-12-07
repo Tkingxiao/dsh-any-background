@@ -14,6 +14,8 @@
  */
 import { access, copyFile, mkdir, open, readdir, readFile, writeFile, rm, rename, stat } from 'node:fs/promises'
 import { randomUUID, createHash } from 'node:crypto'
+import { DEFAULT_TASK_HIGHLIGHT, normalizeTaskHighlight } from './shared/task-highlight.ts'
+import type { TaskHighlight } from './shared/task-highlight.ts'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
@@ -135,6 +137,7 @@ type GeneratedBgParams =
  *  machine-local and deliberately excluded). */
 interface ProfileAppearance {
   color: [number, number, number] | null
+  taskHighlight: TaskHighlight
   opacities: PartOpacities
   blurs: PartBlurs
   strokes: PartStrokes
@@ -179,6 +182,7 @@ interface UrlRefreshConfig {
 interface ThemeConfig {
   /** Saved HSL theme color; null means "use the system theme". */
   color: [number, number, number] | null
+  taskHighlight: TaskHighlight
   opacities: PartOpacities
   blurs: PartBlurs
   strokes: PartStrokes
@@ -250,6 +254,7 @@ export const DEFAULT_CONFIG: ThemeConfig = {
   // value on the next write, which is exactly how a slider ends up looking
   // like it "saved" and then lost the value.
   color: null,
+  taskHighlight: { ...DEFAULT_TASK_HIGHLIGHT },
   opacities: { bg: 0, sidebar: 0.5, card: 0.5, input: 0.5 },
   blurs: { bg: 0, sidebar: 30, card: 30, settings: 30, chat: 30, trajectory: 30, input: 30, panel: 30, produced: 30, header: 30, headerBar: 30 },
   strokes: {
@@ -488,6 +493,7 @@ function normalizeConfig(raw: unknown): ThemeConfig {
   }
   return {
     color,
+    taskHighlight: normalizeTaskHighlight(r.taskHighlight),
     opacities: {
       bg: clamp(ops.bg, 0, 1, legacy ?? DEFAULT_CONFIG.opacities.bg),
       sidebar: clamp(ops.sidebar, 0, 1, legacy !== null ? Math.min(1, legacy + 0.08) : DEFAULT_CONFIG.opacities.sidebar),
@@ -576,6 +582,7 @@ function normalizeProfileAppearance(raw: unknown): ProfileAppearance {
     color: Array.isArray(c) && c.length === 3 && c.every(x => typeof x === 'number' && isFinite(x))
       ? [clamp(c[0], 0, 360, 220), clamp(c[1], 0, 1, 0.55), clamp(c[2], 0, 1, 0.25)]
       : null,
+    taskHighlight: normalizeTaskHighlight(a.taskHighlight),
     opacities: {
       bg: clamp(ops.bg, 0, 1, DEFAULT_CONFIG.opacities.bg),
       sidebar: clamp(ops.sidebar, 0, 1, DEFAULT_CONFIG.opacities.sidebar),
@@ -1841,15 +1848,19 @@ export function apply(ctx: any): void {
   // The RPC channel is mounted here directly through `webServer.register`
   // (rather than `connection.rpc.handle`, whose effect binds to the connection
   // service's own context and never mounts on some 0.1.5 hosts), mirroring the
-  // working `/api` route: keep the Host/Origin fence + browser auth via
-  // `requestRejection`, then bridge the JSON envelope inline.
+  // working `/api` route. New hosts enforce Host/Origin and credentials in
+  // WebServer via auth:required; older hosts require requestRejection here.
   ctx.inject(['connection', 'webServer'], (webCtx: any) => {
+    const requestRejection = (req: any): number | undefined =>
+      typeof webCtx.connection.requestRejection === 'function'
+        ? webCtx.connection.requestRejection(req) : undefined
     webCtx.effect(
       () => webCtx.webServer.register({
         kind: 'prefix',
         path: RPC_CHANNEL,
+        auth: 'required',
         handler: async (req: any, res: any) => {
-          const rejection = webCtx.connection.requestRejection(req)
+          const rejection = requestRejection(req)
           if (rejection !== undefined) {
             res.writeHead(rejection)
             res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
@@ -1922,7 +1933,7 @@ export function apply(ctx: any): void {
     // carry no auth headers); the POST upload routes get the same Host/Origin
     // fence as the RPC channel so a stray cross-origin page cannot write files.
     const fenceUpload = (handler: (req: any, res: any) => Promise<void>) => (req: any, res: any): void => {
-      const rejection = webCtx.connection.requestRejection(req)
+      const rejection = requestRejection(req)
       if (rejection !== undefined) {
         res.writeHead(rejection)
         res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
@@ -1931,31 +1942,31 @@ export function apply(ctx: any): void {
       void handler(req, res)
     }
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'prefix', path: VIDEO_ROUTE, handler: serveVideo }),
+      () => webCtx.webServer.register({ kind: 'prefix', path: VIDEO_ROUTE, auth: 'anonymous', handler: serveVideo }),
       'dsh-any-background: video route',
     )
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'exact', path: UPLOAD_ROUTE, handler: fenceUpload(handleVideoUpload) }),
+      () => webCtx.webServer.register({ kind: 'exact', path: UPLOAD_ROUTE, auth: 'required', handler: fenceUpload(handleVideoUpload) }),
       'dsh-any-background: upload route',
     )
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'prefix', path: WALLPAPER_ROUTE, handler: serveWallpaper }),
+      () => webCtx.webServer.register({ kind: 'prefix', path: WALLPAPER_ROUTE, auth: 'anonymous', handler: serveWallpaper }),
       'dsh-any-background: wallpaper route',
     )
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'exact', path: WALLPAPER_UPLOAD_ROUTE, handler: fenceUpload(handleWallpaperUpload) }),
+      () => webCtx.webServer.register({ kind: 'exact', path: WALLPAPER_UPLOAD_ROUTE, auth: 'required', handler: fenceUpload(handleWallpaperUpload) }),
       'dsh-any-background: wallpaper upload route',
     )
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'prefix', path: ROTATION_FILE_ROUTE, handler: serveRotationFile }),
+      () => webCtx.webServer.register({ kind: 'prefix', path: ROTATION_FILE_ROUTE, auth: 'anonymous', handler: serveRotationFile }),
       'dsh-any-background: rotation file route',
     )
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'prefix', path: FONT_ROUTE, handler: serveFont }),
+      () => webCtx.webServer.register({ kind: 'prefix', path: FONT_ROUTE, auth: 'anonymous', handler: serveFont }),
       'dsh-any-background: font route',
     )
     webCtx.effect(
-      () => webCtx.webServer.register({ kind: 'exact', path: FONT_UPLOAD_ROUTE, handler: fenceUpload(handleFontUpload) }),
+      () => webCtx.webServer.register({ kind: 'exact', path: FONT_UPLOAD_ROUTE, auth: 'required', handler: fenceUpload(handleFontUpload) }),
       'dsh-any-background: font upload route',
     )
   })

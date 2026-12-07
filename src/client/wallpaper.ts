@@ -7,6 +7,7 @@ import type { BackgroundType, GeneratedBgParams, PartOpacities, PartBlurs, Strok
 import { genTokens, toRgba, extractWallpaperColor, analyzeFrameDark } from './utils/color'
 import { loadImage } from './utils/image'
 import { createDynamicBackground, defaultParamsFor } from './utils/bg-generators'
+import { applyTaskHighlight, removeTaskHighlight } from './task-highlight'
 
 let wpEl: HTMLDivElement | null = null
 let videoEl: HTMLVideoElement | null = null
@@ -3574,6 +3575,7 @@ export function applyWp(): void {
   // painting (hidden tab, occluded desktop window) never runs that frame, and the
   // lanes would boot with no plate at all (§2-H).
   applyThirdPartyPins()
+  applyTaskHighlight()
   // applyProduced / applyHeaderPopovers (and, through them, the header-bar,
   // caption-band and view-card passes) are reached from applyPartBlurs just
   // below — spelling them out here too made every applyWp run each pass twice.
@@ -3584,6 +3586,7 @@ export function applyWp(): void {
 }
 
 export function teardownWp(): void {
+  removeTaskHighlight()
   clearDynamicBg()
   clearVideoEl()
   disposeVideoObjectUrl()
