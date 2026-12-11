@@ -10,6 +10,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SUPPORTED_RELEASES } from '../src/host-compat/channel.ts'
 import { UI_CSS } from '../src/client/components/ui.css.ts'
+import { checkWallpaperRoot } from './wallpaper-root-check.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const [hostArg, outputArg, beforeArg] = process.argv.slice(2)
@@ -38,13 +39,15 @@ async function bundle(wallpaperSource) {
         if (wallpaperSource && resolve(id) === wallpaperPath) return wallpaperSource
         if (id !== entry) return null
         return `
-          import {applyPartBlurs, partHighlightElements, teardownWp, PRODUCED_RULE, STROKE_RULE} from ${sourceImport(wallpaperPath)};
+          import {applyWp, applyPartBlurs, partHighlightElements, teardownWp, PRODUCED_RULE, STROKE_RULE} from ${sourceImport(wallpaperPath)};
           import {adoptHostInfo, rHostAdapter} from ${sourceImport(resolve(root, 'src/client/host-compat/release.ts'))};
           import {mountStaticStyles} from ${sourceImport(resolve(root, 'src/client/host-compat/styles.ts'))};
-          import {cfg, DEFAULT_CONFIG} from ${sourceImport(resolve(root, 'src/client/state.ts'))};
+          import {cfg, DEFAULT_CONFIG, setWpImageUrl, setWpVideoUrl, setWpUrl} from ${sourceImport(resolve(root, 'src/client/state.ts'))};
+          import {defaultParamsFor} from ${sourceImport(resolve(root, 'src/client/utils/bg-generators.ts'))};
           import {applyTaskHighlight, removeTaskHighlight} from ${sourceImport(resolve(root, 'src/client/task-highlight.ts'))};
-          window.dabAudit = {applyPartBlurs, partHighlightElements, teardownWp, PRODUCED_RULE, STROKE_RULE,
-            adoptHostInfo, rHostAdapter, mountStaticStyles, cfg, DEFAULT_CONFIG, applyTaskHighlight, removeTaskHighlight};
+          window.dabAudit = {applyWp, applyPartBlurs, partHighlightElements, teardownWp, PRODUCED_RULE, STROKE_RULE,
+            adoptHostInfo, rHostAdapter, mountStaticStyles, cfg, DEFAULT_CONFIG, setWpImageUrl, setWpVideoUrl, setWpUrl,
+            defaultParamsFor, applyTaskHighlight, removeTaskHighlight};
         `
       },
     }],
@@ -61,6 +64,7 @@ const code = await bundle()
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const results = { browser: browser.version(), hostHead: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: hostRoot, encoding: 'utf8' }).trim(), layouts: [], pr: null }
 try {
+  results.wallpaperRoot = await checkWallpaperRoot(browser, code, output)
   results.settings = []
   for (const width of [320, 390, 620, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' })

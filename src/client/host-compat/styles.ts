@@ -23,6 +23,7 @@
  */
 import {
   FRAME_CLEAR_RULE,
+  WALLPAPER_ROOT_CLEAR_RULE,
   HEADER_BAR_RULE,
   MOBILE_HEADER_RULE,
   PANEL_TOKEN_RULE,
@@ -73,6 +74,7 @@ export function buildStaticStyles(): string {
     // First, not because anything competes with it, but because every surface
     // group below assumes the frame behind them is clear.
     + FRAME_CLEAR_RULE
+    + WALLPAPER_ROOT_CLEAR_RULE
     // Same job one row down: the sidebar's fill is declared by three nested elements,
     // and a translucent token stacked three times is not one surface. See
     // `SIDEBAR_ONE_LAYER_RULE` for why the column is the one that keeps it.

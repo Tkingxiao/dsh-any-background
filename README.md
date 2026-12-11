@@ -158,16 +158,15 @@ pnpm dsh web
 
 ## Changelog
 
+### 0.5.4
+- Fix desktop shells such as dsh-tauri covering wallpapers with an opaque `#root` background (issue #46). Clear that background only while an image, video or generated wallpaper layer exists; removal or plugin disposal restores the shell's current background, including appearance styles injected later.
+- Add desktop/mobile browser regression checks for shell style ordering, visible wallpaper pixels and lifecycle cleanup. A complete DSH web host passed upload, reload and removal; native dsh-tauri window behavior remains untested. See the [verification record](docs/issue-46-2026-12-11.md).
+
 ### 0.5.3
 - Add task status highlighting for unread completion, pending approval / plan review / question, and execution error. Completion and notification colors are independent; native acknowledgement clears reminders. Muted translucent tints, slim markers and text shadows preserve wallpaper detail. Includes persistence, profiles, export/import and a zero-strength reset.
 - Adapt to DSH `0.2.3-alpha.4`; synchronize all host gates, exact routing and lockfile specifiers. Check 21 tagged host versions across 52 browser layouts, including fixed popovers past the mobile drawer edge.
 - Fix settings persistence and uploads on modern hosts where Connection no longer provides `requestRejection`: declare WebServer authentication policies and retain the legacy fence. A complete alpha.4 host passed settings/reload, uploads, anonymous media loads, unauthorized 401 and foreign-Origin 403 checks.
 - Keep narrow settings pages inside their container when the navigation is wider than the available space; check page and input bounds at 320/390/620/1280px.
-
-### 0.5.2
-- Fix wrapped inline code blurring neighboring prose (PR #44). Inline code, including single-line chips, keeps adjustable background opacity and text stroke without independent blur; block code retains its blur.
-- Register DSH `0.2.2-alpha.3` and `0.2.3-alpha.3` as exact matches after source review; synchronize all host gates and lockfile specifiers, retaining the uncapped future-host range.
-- Accept React 19 alongside React 18. Add release-routing and manifest consistency checks, and document the issue / PR review and browser verification limits.
 
 ## License
 

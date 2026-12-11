@@ -2549,6 +2549,12 @@ const PART_LIFT_CLASS = 'dab-part-blur-side'
 export const PART_FRAME_CLASS = 'dab-frame-clear'
 export const FRAME_CLEAR_RULE = `.${PART_FRAME_CLASS}{background:transparent!important}`
 
+// Desktop shells can paint an opaque #root above our negative-z wallpaper (#46).
+// The layer's presence owns the override; removal restores even a late shell rule.
+const WALLPAPER_ATTR = 'data-dsh-any-background-wallpaper'
+export const WALLPAPER_ROOT_CLEAR_RULE =
+  `body:has(> [${WALLPAPER_ATTR}]) > #root{background:transparent!important}`
+
 /** The sidebar column paints its fill ONCE, no matter how many nested elements
  *  ask for it.
  *
@@ -3265,6 +3271,7 @@ export function watchThemeResets(): () => void {
 function ensureWpContainer(): void {
   if (!wpEl || !document.body.contains(wpEl)) {
     wpEl = document.createElement('div')
+    wpEl.setAttribute(WALLPAPER_ATTR, '')
     wpEl.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;'
     document.body.prepend(wpEl)
   }

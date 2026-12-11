@@ -281,6 +281,15 @@ teardown 之后要有 `active` 闸门，防止已排队的回调把标记再写�
 渐变）、移动端 `dsh-web-mobile` / DSHA（窄视口、`MOBILE_HEADER_RULE`、编辑器触摸手势）、
 以及"官方右侧栏 vs dsh-better-sidebar"两种面板归属。依赖某形态的功能必须**结构探测**，不要假设。
 
+**v0.5.4 / issue #46**：桌面壳可在外观事件后注入 `#root{background:…!important}`，
+它在 `AppFrame` 外层，会盖住 body 下 z-(-1) 的壁纸。只清 frame 或重发主题令牌无效。
+`ensureWpContainer()` 给实际壁纸层加 `data-dsh-any-background-wallpaper`，静态表用
+`body:has(> [data-dsh-any-background-wallpaper]) > #root` 清背景，优先级压过晚注入的壳规则；
+不新增 observer，不修改宿主内联值。图片、视频与生成背景共用该层，空槽 / 移除 / teardown
+删除层后规则自然失效。`compat-browser-check.mjs` 调用 `wallpaper-root-check.mjs`，在
+1280/390px 检查早/晚壳样式、图片/视频/三种生成背景的实际像素、空视频、移除、重复卸载、
+重新启用和撤表恢复。浏览器复现壳 CSS 不等于原生 dsh-tauri 窗口实测，报告须区分。
+
 v0.5.3 的完整 alpha.4 窄屏检查发现：单列 `1fr` 的自动最小宽度会被导航内容撑开，
 子页即便 `min-width:0` 也仍会越过容器。单列使用 `minmax(0,1fr)`，让导航在自己的滚动区
 内收缩；`compat-browser-check.mjs` 在 320/390/620/1280px 核对页面和输入框均在容器内。
@@ -484,6 +493,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 | 任何**按 DOM 标记遍历其它插件**的逻辑（如 `third-party.ts` 的扫描） | 必须在**真宿主页面**量过：宿主自己给每张表打 `data-plugin`（实测 157/172 张是 `@deepseek-ai/`），先判命名空间再截断、再聚合；mock 只会给你一张表，永远测不出来 |
 | 新增运行时文件 | `package.json` 的 `files` + `exports`（§0） |
 | `lib/` | 一定要 `npm run bundle`，产物和源码同批提交 |
+| 壁纸层或宿主根背景 | §2-M issue #46：早/晚注入的 `#root!important`、图片/视频/生成背景像素、空槽与卸载恢复都要检查；清理规则由实际壁纸层存在与否控制 |
 | `THIRD_PARTY_PINS` 新增一行 / 改 `mode` | §2-V 十三条：先 grep 宿主与第三方产物找令牌消费者、选择器名 0 命中；`reviewed` 行不得渲染成「已钉住」；所有臂仍写进同一张 `-third-party` 表，开关一撤到底；诊断行复制入口要在设置卡片上可用 |
 | `LiveSlider` 或任何滑块 UI | 数字框与 range 用 imperative 双向同步（不进 React 渲染路径）；空值不提交、越界收敛、`onBlur` 回填；新增 timer 要有 teardown（§2-O） |
 | 设置卡片 hover 高亮（issue #33 ②） | 目标节点只能来自本插件规则里已有的 `data-*` 标记 / 运行时标签，或 `partHighlightElements()` 返回的**同一批**三列节点，不许猜哈希类名；只画 `fixed` + `pointer-events:none` 的描边层，不写宿主节点、不碰第三方 z-index（§2-G / §2-T）；`showHighlight` 返回 0 要在卡片上说"当前页面没有该区域"，别画猜测的框（有些表面要打开对话才出现）；位置更新用捕获阶段 `scroll` + `resize`，不挂 rAF（§2-H）；离开设置页必须 `hideHighlight()`（§2-O）。**配色复用 `rScheme()`（强制方向 > 主题色明度 > 壁纸亮度判定）并取反色**：`--dsw-alias-brand-primary` 取自壁纸，换主题色就和背景同色；固定强调色（琥珀）遇到同色壁纸照样撞，且用户嫌难看。所以暗界面铺白色半透明板、亮界面铺黑色半透明板，标签同步反色，全程纯中性黑白。`showHighlight(..., tone)` 的 tone 由 `InterfacePage` 每次悬停传 `rScheme()`，纯 DOM 模块不引业务依赖。**2.4s `ease-in-out` 无限缓慢呼吸**（只动填充伪元素的 opacity 22% ↔ 100%，不是一次性闪现），虚线和标签保持静止；`prefers-reduced-motion` 退化为静态；再加近白 `border` + 近黑 `outline` 两条虚线（outline 画在 border box 外，不与 `::before` 那样因包含块是 padding box 而重叠）。动画只是装饰：不用 fill-mode，页面不绘制时静态填充仍在（§2-H）。**嵌套目标只保留最外层**，否则多个半透明板叠加成不透明一坨。验法：§4.2 打成 IIFE，在 file:// 页里量 left/top/width、去重、未连接节点、双层 hide、`[parent,child]` 只出 1 个 box；分别传 `tone=dark/light` 量 `getComputedStyle(box,'::before').backgroundColor` 应为白 / 黑、标签反色、`animationName` / `iterationCount=infinite`，并算 Rec.709 亮度差（暗底白板 `0.243`、亮底黑板 `0.240`；方向选错只有 `0.015` / `0`；琥珀壁纸白 / 黑板 `0.067` / `0.178`）。**CSS 写在 backtick 模板字符串里：注释中不要出现反引号**，否则会截断字符串（`TS1005`） |
