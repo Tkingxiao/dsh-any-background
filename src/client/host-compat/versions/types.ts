@@ -2,15 +2,12 @@
  * The contract every per-version adapter folder implements.
  *
  * Business code reads THESE, never a release string. That is the isolation rule:
- * `0.2.1` / `0.2.2` may appear inside `versions/` and in the
+ * Release names may appear inside `versions/` and in the
  * front-door detector, and nowhere else in the plugin. Adding a new DSH line
  * then means adding one folder and one registry row — no `if` scattered through
  * the styling code.
  *
- * Tri-state fields (`null`) are not optionality, they are an answer: "the release
- * could not be resolved, so do not assert either way". The consumer then falls
- * back to a DOM-shape probe, which is how this plugin worked before any release
- * detection existed — and why an unresolved host still renders correctly.
+ * An unresolved release uses supported public markers without guessing geometry.
  *
  * @module
  */
@@ -18,21 +15,10 @@ import type { HostChannel, HostInfo, KnownChannel } from '../../../host-compat/c
 
 export type { HostChannel, HostInfo, KnownChannel }
 
-/** Which element carries the right-Sidebar slide transform — and therefore which
- *  one a `backdrop-filter` must sit on for the frost to travel with the panel. */
-export type PanelSlideOwner =
-  /** The `[data-sidebar-right-panel]` wrapper itself is transformed. */
-  | 'panel'
-  /** The wrapper is a stationary frame; its dockkit children slide. */
-  | 'dockkit'
-  /** Not resolved: emit both arms gated on DOM shape, so the DOM arbitrates. */
-  | null
-
 /** The CSS the panel group contributes for this host, already ordered: whatever
  *  the wrapper needs, then whatever slides, then the third-party panel. */
 export interface PanelFragments {
-  /** Lift the panel out of its subtree's stacking context so the blur can sample
-   *  the wallpaper. Emitted only where the wrapper carries the slide transform. */
+  /** Reserved geometry fragment; supported adapters currently emit no promotion. */
   readonly promotion: string
   /** The `backdrop-filter` declarations for every surface the panel slider owns. */
   readonly blur: string
@@ -41,10 +27,7 @@ export interface PanelFragments {
 /** What a release paints a SHARED MENU (dropdown / popover / suggestion list /
  *  stat dialog) with, and where its frost belongs.
  *
- *  Two shapes are verified, and they differ in which element carries the paint:
- *    · the menu element itself declares `background` + `backdrop-filter`, so the
- *      plugin retints the element's token and filters the element.
- *    · `ui-primitives/src/MenuSurface.tsx` leaves the element unpainted and draws
+ *  `ui-primitives/src/client/MenuSurface.tsx` leaves the element unpainted and draws
  *      the fill plus the frost on a `z-index:-1` child layer instead. That layer's
  *      own comment states why it exists: filtering only the background "keeps
  *      nested menus and fixed overlays free of an ancestor backdrop root". Put a
@@ -76,8 +59,7 @@ export interface SurfaceAdapter {
   /** The host's own right Sidebar already carries an appearance page, so the
    *  plugin's dsh-better-sidebar page would be a duplicate entry on the same
    *  guide surface and stands down. Driven by the resolved release, NOT by the
-   *  presence of the native sidebar service — that service ships on 0.1.5-rc.2
-   *  too, where the better-sidebar page must still register. */
+   *  presence of the native sidebar service alone. */
   readonly ownsSidebarGuideSurface: boolean
   /** `[data-slot="<key>"]` anchors marking the session header's own surfaces.
    *  Header dropdowns portal away from their trigger, so these anchors are what
@@ -89,7 +71,7 @@ export interface SurfaceAdapter {
 /** The adapter for one host release — or the stand-in for "unknown". */
 export interface HostAdapter {
   /** The exact release tags this folder's facts were checked against, as a range
-   *  (`0.1.6-alpha.1/alpha.2`). `channel` is the bucket key the adapter was routed
+   *  (`0.2.2-alpha.2...rc.5`). `channel` is the bucket key the adapter was routed
    *  by; `id` says what ground truth behind it is — for logs and diagnostics, and
    *  so a reader who only sees the verdict knows how far the table reaches. */
   readonly id: string
@@ -99,8 +81,7 @@ export interface HostAdapter {
    *  would need finer grain than a channel. */
   readonly host: HostInfo
   readonly surface: SurfaceAdapter
-  /** Resolve the panel CSS for this host. A function, not a string, because the
-   *  unresolved case has to emit both DOM-gated arms. */
+  /** Resolve the panel CSS for this host. */
   readonly panelFragments: () => PanelFragments
   /** CSS for a host PAGE that only some releases ship — today the plugin-manager
    *  list block (see `PLUGIN_PAGE_FROST_RULE` in `shared.ts`). A release with no

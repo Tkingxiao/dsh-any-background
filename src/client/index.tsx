@@ -11,7 +11,7 @@ import { NS, zh, en } from './i18n'
 import { cfg, rHasColor, rColor, rWp, rWpImage, rWpVideo, rBgState, rVideoBgState, setWpUrl, setWpImageUrl, setWpVideoUrl, setWpVideoSnapshot, adoptBgStateFor, seedBgStateFor, adoptConfig, DEFAULT_CONFIG, setBgDark, rBgDark, rProfiles, rRotation, rUrlRefresh, rSchedule, rScheme, rColorScheme, rSchemeOverride, currentAppearance, applyAppearance } from './state'
 import { RPC_CHANNEL, VIDEO_SERVE_URL, FONT_SERVE_URL, fontServeUrl, initRpc, saveConfig, flushSave, loadPersisted, persistWallpaper, persistVideo, persistConfig, uploadVideo, uploadFont, removeFont as rpcRemoveFont, rotationAdd, rotationRemove, rotationActivate, rotationRestore, rotationFileUrl, setVideoFromUrl as rpcSetVideoFromUrl, setWallpaperFromUrl } from './rpc'
 import type { RotationPoolEntry } from './rpc'
-import { applyWp, teardownWp, applySettingsOverrides, applyPanelOverrides, applyStrokes, applyFontFace, watchParts, watchThemeResets, regenerateGeneratedBg, setBackgroundType, updateGeneratedBg, applyThemeColor, onGeneratedSnapshot, watchWallpaperDragQuality, clearThemeTokens, onVerdictApplied, onColorAdopted, LABEL_TOKENS, SETTINGS_PANEL_SEL } from './wallpaper'
+import { applyWp, teardownWp, applySettingsOverrides, applyPanelOverrides, applyStrokes, applyFontFace, watchParts, watchThemeResets, regenerateGeneratedBg, setBackgroundType, updateGeneratedBg, applyThemeColor, onGeneratedSnapshot, watchWallpaperDragQuality, clearThemeTokens, onVerdictApplied, onColorAdopted, LABEL_TOKENS } from './wallpaper'
 import { mountStaticStyles } from './host-compat/styles'
 import { genTokens, hslToHsv, hsvToHsl, extractWallpaperColor } from './utils/color'
 import { captureVideoSnapshot } from './utils/video'
@@ -19,11 +19,10 @@ import { readImgAsync, makeThumb, blobToDataUrl } from './utils/image'
 import { ThemeSection } from './components/ThemeSection'
 import { registerThemeSidebarTab } from './sidebar/tab'
 import { registerNativeSidebarTab } from './sidebar/native-tab'
-import { SUN_PATHS } from './components/icons'
+import { SunIcon } from './components/icons'
 import { startBetterSidebarWatch } from './env'
 import { startThirdPartyWatch } from './third-party'
 import { startHeaderPopoverTagging } from './header-tag'
-import { watchDom } from './dom-watch'
 import { rotationDue as sharedRotationDue, pickNextRotationIndex as sharedPickNext, rotationAdvancesLive as sharedRotationAdvancesLive } from '../shared/rotation'
 import { normalizeTaskHighlight } from '../shared/task-highlight'
 import { applyTaskHighlight } from './task-highlight'
@@ -143,15 +142,9 @@ export function apply(ctx: Ctx): void {
   //    package resolved (see runtime.ts): keep applying theme/wallpaper and skip
   //    only the settings section rather than crashing the whole client half.
   //
-  //    `defineStore` returns two different things across host builds:
-  //      · newer builds hand back the STORE INSTANCE (getSnapshot/subscribe/
-  //        actions) directly;
-  //      · dsh-client-store 0.1.2-alpha.x hands back a DECLARATION
-  //        `{ spec, create(scopeKey) }` that the renderer instantiates per scope
-  //        — the object the plugin holds has neither getSnapshot nor actions.
-  //    The settings panel only ever worked because the renderer did the
-  //    instantiation; anything the plugin itself reads off that object has to
-  //    normalize first.
+  //    Supported hosts return a `{ spec, create(scopeKey) }` handle. Custom
+  //    compositions may expose an observable instance directly; normalize by
+  //    public capabilities and share one instance between both UI surfaces.
   let rev = 0
   let colorRev = 0
   let bgRev = 0
@@ -1141,10 +1134,15 @@ export function apply(ctx: Ctx): void {
     console.error('dsh-any-background: settings panel disabled on this host (no store module)')
   } else {
     ctx.slots.inject('settings.section', () => ctx.slots.register({
-      name: 'settings.section', id: 'dsh-any-background', order: 35,
+      name: 'settings.section', id: name, order: 35,
       label: () => ctx.locale.bind(NS)('nav'),
       locale: NS, store, inject: sectionInject,
-    }, ThemeSection as any))
+    }, ThemeSection))
+    // Optional on older shells. The host matches the section by id and owns
+    // the fallback glyph, locale changes and cleanup on unload.
+    ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
+      name: 'settings.section.icon', id: name,
+    }, SunIcon))
   }
 
   // 6.1. Sidebar pages: the same five pages, registered twice by surface —
@@ -1155,62 +1153,6 @@ export function apply(ctx: Ctx): void {
   // declaration) is what either page's selector hook has to bind.
   registerThemeSidebarTab(ctx, { face: buildFace, store: storeInstance })
   registerNativeSidebarTab(ctx, { face: buildFace, store: storeInstance })
-
-  // 6.5. Settings-nav icon: the harness derives the nav glyph from the section
-  // id (unknown ids fall back to the settings gear) with no plugin hook, so
-  // patch the mounted nav cell in place — find the cell whose label matches
-  // this section's nav text and swap its svg for the sun glyph.
-  const navLabel = (): string => ctx.locale.bind(NS)('nav')
-  const applyNavIcon = (): void => {
-    // SETTINGS_PANEL_SEL rather than the ARIA shape: a confirm dialog is an
-    // aria-modal dialog with a labelledby too, and document order decides which one
-    // a loose query returns — so the glyph would go missing whenever that dialog
-    // happens to precede a re-mounted settings panel. Same anchor as the styles.
-    const panel = document.querySelector<HTMLElement>(SETTINGS_PANEL_SEL)
-    const nav = panel?.querySelector('nav')
-    if (!nav) return
-    const target = navLabel()
-    for (const cell of Array.from(nav.querySelectorAll('button'))) {
-      const label = cell.querySelector('span')
-      if (label && label.textContent?.trim() === target) {
-        const svg = cell.querySelector('svg')
-        if (svg && svg.dataset.dshAnyIcon !== '1') {
-          const sun = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-          sun.setAttribute('width', '16')
-          sun.setAttribute('height', '16')
-          sun.setAttribute('viewBox', '0 0 16 16')
-          sun.setAttribute('fill', 'none')
-          sun.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-          sun.dataset.dshAnyIcon = '1'
-          sun.innerHTML = SUN_PATHS
-          svg.replaceWith(sun)
-        }
-        return
-      }
-    }
-  }
-  let disposeNavWatch: (() => void) | null = null
-  const watchNavIcon = (): void => {
-    if (disposeNavWatch !== null || typeof MutationObserver === 'undefined') return
-    // The shared body observer (dom-watch) — see that module for why there is
-    // only one.
-    disposeNavWatch = watchDom(records => {
-      // React only when the settings panel (or its nav) is (re)created, so
-      // chat-content mutations don't trigger a scan.
-      const relevant = records.some(r => {
-        for (const n of r.addedNodes) {
-          if (n.nodeType !== 1) continue
-          const el = n as Element
-          if (el.matches?.(SETTINGS_PANEL_SEL) || el.querySelector?.(SETTINGS_PANEL_SEL)) return true
-        }
-        return false
-      })
-      if (relevant) applyNavIcon()
-    })
-    applyNavIcon()
-  }
-  watchNavIcon()
-  ctx.effect(() => () => { disposeNavWatch?.(); disposeNavWatch = null }, 'dsh-any-background: nav icon watch')
 
   // 7. Deferred boot restore: the theme service and the host settings scope
   // settle asynchronously after this apply, so the synchronous restore can be

@@ -6,42 +6,24 @@
  * version-shaped directory name. It must not degrade into a guessed channel —
  * a wrong guess silently restyles the window.
  *
- * Instead, the DOM arbitrates. Both panel arms ship, each gated on the shape that
- * only one release family can present, which is exactly how this plugin behaved
- * before release detection existed. It is why an unresolved host still gets a
- * working panel blur.
- *
- * The one concession this costs: an engine without `:has()` cannot parse a gated
- * selector and drops that block, so such a host loses the promotion. A resolved
- * host does not have that problem — its arm is unconditional.
+ * Only supported public markers are used: absent dockkit children leave panel
+ * blur inert. No speculative geometry or root menu filter is installed.
  *
  * @module
  */
 import {
   BASE_HEADER_SLOT_KEYS,
   DOCKKIT_SLIDERS,
-  PANEL_FULLSCREEN,
-  PANEL_WRAPPER,
   PLUGIN_PAGE_FROST_RULE,
-  UNRESOLVED_MENU_SURFACE,
+  LAYERED_MENU_SURFACE_WITH_GROUP_HEADER,
   panelBlurRule,
-  WITHOUT_DOCKKIT_FRAME,
 } from '../shared'
 import type { HostAdapter, HostInfo, PanelFragments } from '../types'
 
 function panelFragments(): PanelFragments {
-  const wrapper = `${PANEL_WRAPPER}${WITHOUT_DOCKKIT_FRAME}`
   return {
-    // The promotion can only be claimed conditionally here: on a 0.1.7-style
-    // frame it is actively wrong, and the frame's presence is all we can test.
-    promotion:
-      `${wrapper}{position:fixed!important;z-index:26!important}` +
-      `${PANEL_FULLSCREEN}${WITHOUT_DOCKKIT_FRAME}{z-index:40!important}`,
-    // Each owner in its OWN block — a selector list is not forgiving, so bundling
-    // them would let one unparseable entry drop the other's frost too.
-    blur:
-      panelBlurRule(DOCKKIT_SLIDERS) +
-      panelBlurRule(wrapper),
+    promotion: '',
+    blur: panelBlurRule(DOCKKIT_SLIDERS),
   }
 }
 
@@ -55,11 +37,7 @@ export function createAdapter(host: HostInfo): HostAdapter {
     // `[data-plugin-panel]` prefix IS the test, so on a release with no plugin
     // manager the rule is simply inert. No `:has()` cost either.
     pluginPageRule: PLUGIN_PAGE_FROST_RULE,
-    // The menu arms cannot be DOM-gated the way the panel ones are — a fill token
-    // and a frost target are not testable on an element that is not open yet — so
-    // this takes the variant built to cost nothing on whichever line it turns out
-    // to be. See `UNRESOLVED_MENU_SURFACE`.
-    menus: UNRESOLVED_MENU_SURFACE,
+    menus: LAYERED_MENU_SURFACE_WITH_GROUP_HEADER,
     surface: {
       // Asserting `true` here would withdraw the plugin's sidebar page on a host
       // that may not have an appearance page of its own — a missing page is worse

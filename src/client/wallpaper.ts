@@ -267,7 +267,7 @@ function applyCustomTokensNow(ops: PartOpacities): void {
       // A release that paints menus from a second token needs that name re-scoped
       // too, or the menu would inherit the CARD alpha from `body` under one name and
       // the host's own opaque value under the other — which is precisely how the
-      // opacity sliders went inert on 0.1.7-rc.2. Same variable, so one slider still
+      // opacity sliders can go inert. Same variable, so one slider still
       // writes one value. Guarded on the sampled color existing, because a `var()`
       // naming an unset property is the guaranteed-invalid-value trap documented on
       // `applyHeaderPopovers`.
@@ -337,8 +337,7 @@ function applyCustomTokensNow(ops: PartOpacities): void {
 // shifted button label rather than as the plugin's own look.
 // The discriminator is the hashed `_panel` class: SettingsRoot.tsx renders
 // `<div className={css.panel} role="dialog" aria-modal="true"
-// aria-labelledby={titleId}>` identically on 0.1.5-rc.2 / 0.1.6-alpha.2 /
-// 0.1.7-alpha.2 / 0.1.7-rc.1, while antd's classes are all `ant-*` (hyphens, so
+// aria-labelledby={titleId}>`, while antd's classes are all `ant-*` (hyphens, so
 // `_panel` can never match one).
 // The surface (--dsw-alias-bg-layer-2) is re-emitted with an alpha through a
 // plugin-owned variable so the panel keeps its color while fading.
@@ -383,8 +382,8 @@ export const SETTINGS_STYLE_RULE =
 //                    list inside the composer card).
 //   [role="listbox"]· the /model command panel (PopupSelectView `.viewport`)
 //                    and the @-trigger suggestion list (MenuView `.viewport`)
-//                    — both the inner scroll box, not the card.  From
-//                    0.1.7-rc.2 the schedule ClockPicker adds one per column
+//                    — both the inner scroll box, not the card. The
+//                    schedule ClockPicker adds one per column
 //                    (`ui-schedule/ClockPicker.tsx`), inside its own popover.
 //   [role="tree"]   · the subagent lineage tree (portaled to body) and
 //                    the sidebar's workspace browser (ui-workspace).  The
@@ -418,11 +417,7 @@ export const SETTINGS_STYLE_RULE =
 // wallpaper directly through the (transparent) AppFrame.
 //
 // THE MENU ARM IS NOT HOST-AGNOSTIC and asks the release adapter for its
-// declaration (`MenuSurfaceFacts`): up to 0.1.7-rc.1 the `[role="menu"]` element
-// painted its own fill and frost (`Menu.module.css`, `ModelSelect.module.css` each
-// declared `background:var(--dsw-specific-menu)` plus
-// `backdrop-filter:var(--dsw-menu-backdrop-filter)` on that element), so filtering
-// it is the whole job. From 0.1.7-rc.2 that element carries no paint — a
+// declaration (`MenuSurfaceFacts`). The menu root carries no paint — a
 // `position:absolute;inset:0;z-index:-1` `.material` child of `MenuSurface` does,
 // and the host states why the root stays unfiltered ("Filtering only the background
 // keeps nested menus and fixed overlays free of an ancestor backdrop root or a new
@@ -436,8 +431,7 @@ export const SETTINGS_STYLE_RULE =
 // surface root carries no role), and `[role="tree"]` sits inside `.menu`, whose frost
 // lives on `.menu::before`. Setting the token on either is inert, so the element
 // filter is the only declaration that lands. Note these cards were never owned by the
-// card slider on either shape: the host frosts the card and our filter adds a frost
-// inside it, which is how the slider behaved at 0.1.7-rc.1 too.
+// card slider: the host frosts the card and our filter adds a frost inside it.
 const CARD_BLUR_VAR = '--dsh-any-blur-card-panels'
 const POPOVER_MENU_SEL = `[role="menu"]:not([data-dockkit-tab-menu])`
 /** The `MenuSurface` root's own marker (`ui-primitives/MenuSurface.tsx`), present on
@@ -664,11 +658,8 @@ export const MOBILE_HEADER_RULE =
 
 // ── Session header bar (the conversation's own 「标题栏」) ──────────────────────
 // The row that carries the session title, its actions and the view tabs — the
-// host's `ConversationHeader`, its own file from `0.1.7-alpha.1`:
-// `ui-conversation/skeleton/ConversationHeader.tsx` renders one `<header>` that
-// holds the header slots. Before that line (0.1.5-rc.2 / 0.1.6-alpha.2) the slots
-// mounted straight into the conversation root with no row of their own, so there
-// is nothing to tint there and this part never claims anything.
+// host's `ui-conversation/src/client/skeleton/ConversationSession.tsx` renders
+// the header slots in a header row. Missing anchors leave the host unchanged.
 //
 // The bar has no surface of its own — the centre column's background paints
 // straight through it — so once a wallpaper is up, the strip the title and the
@@ -697,7 +688,7 @@ const HEADER_BAR_ANCHOR = '[data-slot^="conversation.session.header"]'
  *  `headerBlank`, whose rule zeroes its min-height and drops its bottom rule, so
  *  the host paints nothing there and only the row's padding plus the corner
  *  control remain. Claiming it paints a bar over a row the host deliberately
- *  leaves empty — the box that appeared on a fresh session (0.2.0-rc.2). Matched
+ *  leaves empty. Matched
  *  by the CSS-module LOCAL name: the hash prefix is build-specific, the suffix is
  *  not, and a host that never emits the marker keeps the old behaviour. */
 function discoverHeaderBar(): HTMLElement | null {
@@ -744,11 +735,6 @@ function claimHeaderBar(bar: HTMLElement | null, frost: boolean): void {
  *  strip: the host mounts its header chrome INTO it (`conversation.session.header
  *  .actions|.utilities|.corner`), and that chrome raises its overlays from inside the
  *  row:
- *    · `ui-jobs/JobListAction.module.css` — `.root{position:relative}` +
- *      `.menu{position:absolute; top:calc(100% + 5px); z-index:100}` on every release
- *      through `0.2.1-alpha.1` (the `{open ? <ul style={{left: menuShift}}/> : null}`
- *      the bug was captured from; `0.2.1-alpha.2` portaled it to `body`, which is why
- *      that build hid the symptom rather than fixed it);
  *    · `ui-schedule/TaskMenu.module.css` — the list root carries `role="menu"` and is
  *      `position:absolute; top:calc(100% + 4px); z-index:100` whenever the primitive is
  *      NOT in portal mode, and it sits in `…header.utilities` on every release in range.
@@ -876,7 +862,7 @@ export function applyHeaderBar(surfaces?: Record<string, string> | null): void {
 // The same pass squares the content column's top-left corner. `AppFrame` rounds
 // `.centerCol`'s top-left by 16px and clips its overflow; with the frame cleared
 // to show the wallpaper, that notch lets the wallpaper through under the
-// conversation header's first pixels (measured live on 0.2.0-rc.2).
+// conversation header's first pixels.
 // Inert where the preload did not mark the document, and no declaration at all
 // where the plugin is not theming (no picked color, no wallpaper verdict), so a
 // stock install's caption keeps the host's own look.
@@ -1145,48 +1131,13 @@ export const PANEL_TOKEN_RULE =
 // menu selectors below, which DO already match `[role="menu"]`: they are moved
 // from the card group to the header group, not merely added.
 //
-// TWO MATCHING STRATEGIES, primary first:
-//
-// 1. [data-dsh-any-header-popover] — the runtime tag (see header-tag.ts). Every
+// Runtime tagging is the single ownership signal. [data-dsh-any-header-popover]
+// (see header-tag.ts) follows the header trigger, including in-place menus. Every
 //    header dropdown portals its popover to <body> through the Menu/tree
 //    primitive, which severs the DOM link to the header and exposes no
 //    id/aria-controls back-link, so no ancestor selector can reach it. The tag
 //    module observes the stable `[data-slot="conversation.session.header*"]`
-//    anchors (emitted by the slot renderer on 0.1.5 → 0.1.7 alike) and marks the
-//    open popover. This is the ONLY strategy that still works on 0.1.7, where
-//    open-in-app moved to a portal and the session row menu became a dynamic
-//    slot — see below.
-//
-// 2. Class-shape fallbacks — retained for hosts where the tag observer has not
-//    run yet (first paint) or is unavailable, and they still cover 0.1.5/0.1.6:
-//      · ul[class*="_menu"]  — the background-job list. It is one of exactly TWO
-//        host <ul> elements styled by a `menu` CSS-module class; the other is the
-//        schedule catalog (`ui-schedule` ScheduleCatalogAction.tsx), verified on
-//        0.1.7-alpha.1. Every remaining `_menu` consumer (ModelSelect, TabMenu,
-//        MenuView, TerminalGuide, SubagentHeaderLineage) renders a <div>. The two
-//        <ul>s are portal'd siblings with the same attributes (class, style,
-//        aria-label) and no distinguishing marker, so this fallback cannot single
-//        out the job list: the schedule catalog takes the header look too.
-//        Strategy 1 never tags it, so that overlap comes from this rule alone.
-//        ACCEPTED as-is: keeping the job list styled on first paint is worth more
-//        than holding the catalog on the card group, so do not "fix" the match.
-//      · div[role="dialog"][class*="_panel"]:not([aria-modal="true"]) — the
-//        Agent Team panel. The other `_panel` + role="dialog" element is the
-//        settings modal (aria-modal="true"), which SETTINGS_STYLE_RULE owns.
-//      · [role="tree"][class*="_menu"] — the subagent lineage tree. Portal'd, so
-//        `body > [role="tree"]` already matched it; the class is what separates
-//        it from every other `role="tree"` (workspace lists use `.list` /
-//        `.flatList` / `.searchTree`).
-//      · [role="menu"][class*="_denseList"]:not([class*="_portal"]) — the two
-//        in-place `dense` Menu primitives: open-in-app's picker and the
-//        session-log download menu on 0.1.5/0.1.6. The `:not([_portal])` is
-//        what keeps every PORTALED dense menu (WorkspaceBrowser view options,
-//        TextPreview open-with, ReviewTab file selector) on the card slider.
-//        NOTE: on 0.1.7 open-in-app became `portal`+`dense` (see
-//        OpenTargetButton.tsx), so this fallback deliberately no longer matches
-//        it — strategy 1's tag is what restores the header grouping there.
-//        Keeping the exclusion matters: broadening it would drag the side-panel
-//        dense menus into the header group.
+//    anchors and marks the open popover, including MenuSurface roots without roles.
 // SPECIFICITY IS LOAD-BEARING HERE. The card group's rule is
 // `[role="menu"]:not([data-dockkit-tab-menu])` — specificity (0,2,0) — so a bare
 // `[data-dsh-any-header-popover]` (0,1,0) LOSES to it no matter how late it
@@ -1194,7 +1145,6 @@ export const PANEL_TOKEN_RULE =
 // taking the card blur. Every header selector below therefore carries an extra
 // attribute so it reaches (0,2,0)+ and genuinely overrides the card group:
 //   · [data-dsh-any-header-popover][role]     → (0,2,0)
-//   · [role="menu"][class*="_denseList"]...    → (0,2,0)+
 //
 // NO TOKEN DECLARATION LIVES HERE. The header group's surface color is written
 // as a LITERAL by `applyHeaderPopovers` into a dedicated sheet, for the same
@@ -1211,31 +1161,23 @@ export const PANEL_TOKEN_RULE =
  *  of them drifting by a single attribute re-introduces the bug where a header
  *  menu keeps the card slider's look instead of its own.
  *
- *  Strategy 1 is the runtime tag (`header-tag.ts`); strategies 2 are class-shape
- *  fallbacks for the first paint before the tag observer runs. */
+ *  Runtime tagging claims the open surface; specificity lets it override the card
+ *  group without assigning ownership from class shape. */
 const HEADER_TAG_SELECTOR = `[${HEADER_POPOVER_ATTR}]`
-const HEADER_SURFACES = [
-  HEADER_TAG_SELECTOR,
-  'ul[class*="_menu"],div[role="dialog"][class*="_panel"]:not([aria-modal="true"])',
-  `[role="menu"][class*="_denseList"]:not([class*="_portal"])`,
-  '[role="tree"][class*="_menu"]',
-]
+const HEADER_SURFACES = [HEADER_TAG_SELECTOR]
 
 /** SPECIFICITY IS LOAD-BEARING HERE. The card group's rule is
  *  `[role="menu"]:not([data-dockkit-tab-menu])` — specificity (0,2,0) — so a bare
  *  `[data-dsh-any-header-popover]` (0,1,0) LOSES to it no matter how late it
  *  appears in the sheet. That is exactly how the tagged open-in-app menu kept
- *  taking the card blur. `[role]` is a no-op presence test that raises only the
- *  tagged arm to (0,2,0); the other three already qualify at (0,2,0)+. */
+ *  taking the card blur. `[role]` is a no-op presence test that raises the
+ *  tagged arm to (0,2,0). */
 const HEADER_SURFACES_PADDED = [
   `${HEADER_TAG_SELECTOR}[role]`,
-  // `0.2.1-alpha.3`+: the background-job list moved onto `MenuSurface`, whose root
+  // The background-job list uses `MenuSurface`, whose root
   // has no role — the tagger claims it by `data-menu-material`, and the padded
-  // selector has to follow (`[role]` would never match it). (0,2,0), same as the
-  // card group's `[data-menu-material]` arm; this group is written later, so the
-  // header answer wins for a tagged surface.
+  // selector has to follow (`[role]` would never match it).
   `${HEADER_TAG_SELECTOR}[data-menu-material]`,
-  ...HEADER_SURFACES.slice(1),
 ]
 
 /** The header blur variable, and the rule that frosts the header's dropdown set.
@@ -1474,7 +1416,7 @@ function ensureExemptStyle(): HTMLStyleElement {
 // and the three lane attributes are its own: `data-reader-lane` (`StickyLane.tsx:33`,
 // kinds `toolbar` | `status`), `data-reader-closed-summary`
 // (`ClosedProcessSummary.tsx:16`), `data-flow-summary` (`ChoreographedFlow.tsx:95`).
-// None of these four names exists anywhere in the host's 0.2.1-rc.3 install tree
+// These third-party markers are distinct from the supported host markers
 // (grep across all 97 `lib/client.js` bundles: 0 hits — the same grep finds
 // `data-chat-flow`), so this cannot reach a host element. A better-display build
 // that renames them simply stops matching, which leaves its lanes as it paints them.
@@ -1698,7 +1640,7 @@ export const PRODUCED_RULE =
   // --dsw-alias-markdown-code-block surface as code blocks, so they receive
   // both blur and alpha modulation below.
   //
-  // ChangedFiles ([data-changed-files]): from 0.1.7 the card ROOT carries its own
+  // ChangedFiles ([data-changed-files]): the card ROOT carries its own
   // fill (--dsw-alias-bg-layer-1), so the frost belongs on the root — one frost
   // per card. The header button and its tile are faded by alpha alone (see the
   // --changes-fill arms below); frosting them too would blur the already frosted
@@ -1714,12 +1656,10 @@ export const PRODUCED_RULE =
   // `<hash>_<localName>` (e.g. `o3BgMG_ioCard`), so `[class*="_ioCard"]` is
   // stable across builds while a bare `.ioCard` would never match.
   //
-  // The three surfaces 0.1.7 added to the produced family all filled from
-  // --dsw-alias-markdown-code-block when they appeared: DiffBlock ([data-diff]), the
+  // The produced family includes DiffBlock ([data-diff]), the
   // tool-result detail block (ToolDetails .root, marked [data-inspect] when it offers
   // the inspector) and the turn-event row ([data-turn-trigger]). They frost off the
-  // same attribute either way; the turn row's own fill moved at `0.2.0-rc.2`, which
-  // is the alpha arm's business, not this list's.
+  // same attribute; the turn row's own fill is handled by the alpha arm.
   //
   // Inline `code` can wrap in third-party content: its backdrop filter can then
   // cover sibling prose across line boxes (PR #44). Keep all inline code out of
@@ -1731,10 +1671,8 @@ export const PRODUCED_RULE =
   // literal `--dsw-hovercard-bg: #2C2C2E` (identical in both themes, deliberately a
   // component variable and not a theme token — see HoverCard.module.css) untouched
   // by any slider. That inline custom property is the only stable marker it has:
-  // the class is hashed per build, and on 0.1.5-rc.2 / 0.1.6-alpha.2 the card
-  // element carries no attribute at all, so those hosts simply never match it here
-  // rather than being caught by a `[class$="_card"]` that would also hit the
-  // composer and the changed-files card.
+  // the class is hashed per build. Broad card selectors would also hit the
+  // composer and changed-files card, so only the public preview marker is used.
   '[data-code-block-content] pre,[data-code-block-banner],[data-composer-chip],' +
   '[data-changed-files],' +
   '[data-terminal],[data-read],[data-diff],[data-context-injection-body],' +
@@ -1769,20 +1707,18 @@ export const PRODUCED_RULE =
   // ── Existing code-block surfaces ───────────────────────────────────────────
   '.md-code-block{background:transparent!important}' +
   '.md-code-block>div{background-color:transparent!important}' +
-  // Every base falls back to the older token names (0.1.2-alpha.4 has no
-  // `--dsl-code-block-*` yet), so the color-mix can never resolve to an
-  // invalid value and blank a surface out.
+  // Shared CodeCard surfaces outside markdown use the theme token when no
+  // markdown-local token is declared. An unset input must not blank the surface.
   '.md-code-block [data-code-block-content] pre{' +
   'background-color:color-mix(in srgb,var(--dsl-code-block-background,var(--dsw-alias-markdown-code-block,transparent)) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   '.md-code-block [data-code-block-banner]{' +
   'background-color:color-mix(in srgb,var(--dsl-code-block-banner-background-color,var(--dsw-alias-markdown-code-block-banner,transparent)) var(--dsh-any-prod-pct,100%),transparent)!important}' +
-  // Banners outside the markdown block: 0.1.7 moved ReadBlock / DiffBlock /
-  // CodeBlock onto one shared CodeCard, whose `.header` fills from
+  // Banners outside the markdown block use CodeCard, whose `.header` fills from
   // `--dsl-code-block-banner-background-color` when a markdown block is in scope
   // and otherwise from `--dsl-code-block-background` → `--dsw-alias-markdown-code-block`
   // (CodeCard.module.css:16). Re-emitting that same chain is what keeps the banner
   // themed: the older `--dsw-alias-markdown-code-block-banner` token below is a
-  // near-white value 0.1.7 no longer paints here, so forcing it made every read /
+  // near-white value the shared header does not paint here, so forcing it made every read /
   // diff header a pale slab that ignored the produced alpha.
   '[data-code-block-banner]{' +
   'background-color:color-mix(in srgb,var(--dsl-code-block-banner-background-color,var(--dsl-code-block-background,var(--dsw-alias-markdown-code-block,transparent))) var(--dsh-any-prod-pct,100%),transparent)!important}' +
@@ -1802,35 +1738,26 @@ export const PRODUCED_RULE =
   'background-color:color-mix(in srgb,var(--dsw-alias-markdown-code-block,transparent) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   '[data-terminal] button{background-color:transparent!important}' +
   // ── ReadBlock [data-read] / DiffBlock [data-diff] ────────────────────────
-  // Both are CodeCards from 0.1.7: the root fills from
+  // Both are CodeCards: the root fills from
   // --dsw-alias-markdown-code-block and the banner carries
-  // [data-code-block-banner], handled by the shared banner arm above. The guarded
-  // rule below only serves 0.1.6, where ReadBlock's first child WAS a banner
-  // painted from --dsw-alias-markdown-code-block-banner and carried no marker.
+  // [data-code-block-banner], handled by the shared banner arm above.
   '[data-read],[data-diff]{' +
   'background-color:color-mix(in srgb,var(--dsw-alias-markdown-code-block,transparent) var(--dsh-any-prod-pct,100%),transparent)!important}' +
-  '[data-read]>div:first-child:not([data-code-block-banner]),' +
-  '[data-diff]>div:first-child:not([data-code-block-banner]){' +
-  'background-color:color-mix(in srgb,var(--dsw-alias-markdown-code-block-banner,transparent) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   // ── ContextInjectionRow body [data-context-injection-body] ────────────────
   // The .body element uses --dsw-alias-markdown-code-block (same as code blocks).
   '[data-context-injection-body]{' +
   'background-color:color-mix(in srgb,var(--dsw-alias-markdown-code-block,transparent) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   // ── ToolDetails [data-inspect] / turn-event row [data-turn-trigger] ───────
-  // The two produced surfaces 0.1.7 added outside the code-block family. They read
-  // the same token through `0.1.7` … `0.2.0-rc.1` (ToolDetails.module.css,
-  // TurnTriggerNodeView.module.css), and `0.2.0-rc.2` gave the turn row its own
-  // pair — but wrote it the way a host hands a surface to its theme:
+  // ToolDetails and TurnTriggerNodeView use separate theme surfaces. The turn
+  // row preserves both its normal and hover aliases:
   //   background: var(--dsw-alias-turn-trigger-bg, var(--dsw-alias-markdown-code-block))
   //   :hover      var(--dsw-alias-turn-trigger-bg-hover, var(--dsw-alias-interactive-bg-hover))
   // with both aliases declared on `body`, so in DARK mode the row is
   // `--dsw-alias-interactive-bg-hover` (and its hover is `-bg-active`) while the
   // code block stays where it was. Reading the same chain is what keeps this arm
-  // release-neutral — a `var()` fallback is the host's own "if that property is not
-  // set" test, so an older host takes the code-block color and a newer one takes its
-  // own, with no version check here. Sharing one rule with `[data-inspect]` instead
+  // release-neutral, with the host's own token fallback. Sharing one rule with `[data-inspect]` instead
   // would be a visible bug: the `!important` mix would keep painting the row with
-  // the pre-rc.2 color and the row would stop tracking its hover state.
+  // code-block color and the row would stop tracking its hover state.
   '[data-inspect]{' +
   'background-color:color-mix(in srgb,var(--dsw-alias-markdown-code-block,transparent) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   '[data-turn-trigger]{' +
@@ -1838,7 +1765,7 @@ export const PRODUCED_RULE =
   '[data-turn-trigger]:hover{' +
   'background-color:color-mix(in srgb,var(--dsw-alias-turn-trigger-bg-hover,var(--dsw-alias-interactive-bg-hover,transparent)) var(--dsh-any-prod-pct,100%),transparent)!important}' +
   // ── ChangedFiles card [data-changed-files] ────────────────────────────────
-  // 0.1.7 gave the card a root fill (--dsw-alias-bg-layer-1) plus a header and a
+  // The card uses a root fill (--dsw-alias-bg-layer-1) plus a header and a
   // file-count tile that both paint from --changes-fill (neutral-50 light /
   // neutral-850 dark, redefined under body[data-ds-dark-theme]). All three follow
   // the produced slider now: with the root opaque and the file rows transparent,
@@ -1874,8 +1801,8 @@ export const PRODUCED_RULE =
   // yet; it is the card-slider remapped token there, which is the pre-existing host
   // look, not a second alpha.
   '[style*="--dsh-hover-preview-fade"]{' +
-  'background-color:color-mix(in srgb,var(--dsw-hovercard-bg,#2c2c2e) var(--dsh-any-prod-pct,100%),transparent)!important}' +
-  '[style*="--dsh-hover-preview-fade"][class*="_preview"]{' +
+  'background-color:color-mix(in srgb,var(--dsw-hovercard-bg,var(--dsw-alias-hovercard-bg,#2c2c2e)) var(--dsh-any-prod-pct,100%),transparent)!important}' +
+  '[style*="--dsh-hover-preview-fade"]:is([class*="_preview"],[class*="_surfaceTheme"]){' +
   'background-color:var(--dsh-any-prod-layer-1,var(--dsw-alias-bg-layer-1,transparent))!important}' +
   // ── SearchBlock [data-search] ─────────────────────────────────────────────
   // Root (.block): background: var(--dsw-alias-markdown-code-block).
@@ -1978,41 +1905,15 @@ export const STROKE_RULE = [
   // on [data-chat-flow] reaches straight into these rows, and on every host
   // generation that damage is not cosmetic.
   //
-  // One selector per shape actually observed, so all generations are covered
-  // without a version check — an attribute a release does not emit simply matches
-  // nothing:
-  //   · [role="status"] — 0.1.5/0.1.6 render the live line as a bare
-  //     `.turnStatus` div under [data-chat-flow] (ChatView.module.css: brand-blue
-  //     gradient + background-clip:text + -webkit-text-fill-color:transparent).
-  //     This is the reported 0.1.6 regression. It also covers the hidden live
-  //     announcement 0.1.7 emits for a11y, and the retry/error status rows.
-  //   · [data-turn-process] — the turn-process disclosure row (0.1.6 and 0.1.7
-  //     TurnProcessNodeView). Its label is elapsed-time / activity chrome
-  //     ("深度求索中，用时40秒", "已搜索代码并协调子任务"), not conversation prose.
-  //   · [style*="--dsh-text-shimmer-spread"] / [data-text-shimmer] — the TextShimmer
-  //     primitive as 0.1.7 shipped it: it published that custom property INLINE on
-  //     the clipped element, so the substring match finds every instance whatever
-  //     the hashed class name is, and the semantic attribute marks exactly the
-  //     moments the gradient exists. Here the stroke is destructive: the glyphs are
-  //     painted by their own clipped gradient with a transparent fill, so a stroke
-  //     repaints them as one flat stroke-coloured blob and the shimmer disappears.
-  //   · [data-shimmer] — the SAME primitive, rewritten at 0.2.0-rc.1 (the old
-  //     attribute and the `--dsh-text-shimmer-spread` property are both gone from
-  //     that tag). Its paint moved off the text onto an absolutely-positioned
-  //     overlay (`.decoration` / `.sweep` / `.highlight`), so the failure mode
-  //     changed rather than disappeared: the real glyphs keep their own color, but
-  //     the inherited stroke lands on BOTH of the two stacked copies of the string,
-  //     outlining the sweeping one too. One rule on the root is enough here — the
-  //     attribute sits on the wrapper and the stroke reset inherits down into the
-  //     overlay subtree.
+  // Public status, turn-process and TextShimmer markers remain unstroked.
+  // TextShimmer renders decoration copies; inherited stroke would outline both
+  // the real glyphs and their sweeping copies (issue #18).
   //
   // `paint-order:normal` rides along for the same reason it does on `svg` below:
   // it is inherited too, and a stray `stroke fill` would reorder the fill.
   `[data-chat-flow] [role="status"],` +
   `[data-chat-flow] [data-turn-process],` +
-  `[data-chat-flow] [data-text-shimmer],` +
-  `[data-chat-flow] [data-shimmer],` +
-  `[data-chat-flow] [style*="--dsh-text-shimmer-spread"]` +
+  `[data-chat-flow] [data-shimmer]` +
   `{-webkit-text-stroke-width:0!important;paint-order:normal!important}`,
   `svg{-webkit-text-stroke-width:0!important;paint-order:normal!important}`,
   `::placeholder{-webkit-text-stroke-width:0!important}`,
@@ -2170,7 +2071,7 @@ export function applyFontFace(url: string | null, enabled: boolean, mime: string
     // Inheritable consumers only: form controls with UA default fonts keep
     // their own look unless the host already opted them into the token.
     //
-    // `!important` is load-bearing since `0.2.1-alpha.2`, not decoration: that tag
+    // `!important` is load-bearing: the host
     // moved the user font list into `--dsh-font-family-text` and made the host itself
     // compose the token — `base.css` now declares
     // `body{--dsw-font-family:var(--dsh-font-family-text,…),…}`. Same element selector
@@ -2472,9 +2373,7 @@ function applyGeneratedBg(params: GeneratedBgParams): void {
 // structurally: the shell overlay carries a stable data attribute and the
 // sidebar/center/rightbar columns are its preceding siblings.
 //
-// DSH 0.1.5-rc.1+ has only THREE columns in the frame: [sidebar, center,
-// rightbar]. The pre-rc.1 "details" column no longer exists — the frame
-// tree in 0.1.5-rc.1+ is:
+// AppFrame has three columns: [sidebar, center, rightbar]. Its structure is:
 //
 //   [data-app-frame]? → [sidebarCol] [CenterColumn (wraps main)] [RightbarColumn] [data-shell-overlay]
 //
@@ -2497,7 +2396,7 @@ const PART_UNDERLAY_CLASS = 'dab-part-underlay'
 /** Paint-order lift for the frosted SIDEBAR column (issue #32).
  *
  *  The host's `Tooltip` bubble is an IN-PLACE `span[role="tooltip"]`: its sheet
- *  (`dsh-web-frontend` `Tooltip.module.css`, read on 0.2.1-rc.3) reads
+ *  (`ui-primitives/src/client/Tooltip.module.css`) reads
  *  `position:fixed;z-index:100`, going to `z-index:1100` only under
  *  `[data-portal]` — and the `portal` prop defaults to FALSE, which the
  *  workspace browser's 添加工作区 trigger (`ui-workspace` `headerActions`) does
@@ -2518,8 +2417,7 @@ const PART_UNDERLAY_CLASS = 'dab-part-underlay'
  *  tracks — they never overlap geometrically, so the lift only matters to
  *  floating layers that overhang a column edge, which is exactly the set that
  *  must win. It stays below everything that has to beat it: the host's overlay
- *  layer (`AppFrame.module.css` `.overlayLayer{z-index:20}`, byte-identical on
- *  0.2.0-rc.1 and 0.2.1-rc.3), the settings modal (it escapes the center
+ *  layer (`AppFrame.module.css` `.overlayLayer{z-index:20}`), the settings modal (it escapes the center
  *  column through the `isolation:auto` arm below and carries z-index 1000+),
  *  and body-level portaled menus/tooltips (z-index 100 / 1100). Grid items
  *  honor `z-index` without `position`, so this lands even on a column the
@@ -2536,7 +2434,7 @@ const PART_LIFT_CLASS = 'dab-part-blur-side'
 
 /** The AppFrame's main-bg clear-out, as a class rather than an inline write.
  *
- * WHY NOT INLINE (measured on 0.1.7): the frame's own translucent
+ * WHY NOT INLINE: the frame's own translucent
  * `--dsw-alias-bg-base` is what hides the wallpaper, so `applyPartOpacities` has
  * to clear it. Written as `frameEl.style.background = 'transparent'` the clear
  * survived a settings change but not a sidebar open/close — the host owns that
@@ -2588,9 +2486,7 @@ export const WALLPAPER_ROOT_CLEAR_RULE =
  *  combinator and not part of the column's own selector.
  *
  *  Bound by the CSS-Module class shape, same as `[class*="_ioCard"]`: the built
- *  bundle names these `pI_x6G_sidebarCol` — prefix first, local name last, and the
- *  pair is identical across `0.2.0-rc.1`, `0.2.1-alpha.3`, `0.2.1-rc.2` and
- *  `0.2.1-rc.3` (`AppFrame.module.css` byte-identical rc.2→rc.3). A build
+ *  bundle uses a hash prefix and the local name last. A build
  *  that renames the track simply stops matching, which is the untouched host look. */
 export const SIDEBAR_ONE_LAYER_RULE = '[class*="_sidebarCol"] *{--dsw-specific-sidebar-fill:transparent}'
 
@@ -2602,7 +2498,7 @@ const PART_BLUR_RULE =
   // …but that same stacking context is a trap for the host's dialogs: a
   // `position:fixed` modal mounted inside a column keeps its z-index LOCAL to the
   // column, so a column that paints early (the sidebar) buries a modal that must
-  // cover the whole page. Verified live against 0.1.7: the settings overlay's
+  // cover the whole page. In the original failure the settings overlay's
   // center hit-tested to the composer card below it, and dropped back onto the
   // dialog the moment this exemption was added. Losing the frost for as long as a
   // modal is open is the cheaper half of the trade — a dialog you cannot see is a
@@ -2652,7 +2548,7 @@ function discoverParts(): void {
   // With the host's grid the rightbar sits between center and overlay; the
   // indexes are resolved from the children array directly instead of trusting
   // the layout to keep that invariant. The else branch covers a future build
-  // that drops the rightbar entirely (legacy 3-column shape).
+  // that drops the rightbar entirely.
   if (right !== null) {
     sidebarEl = (children[rightIdx - 2] as HTMLElement | undefined) ?? null
     centerEl = (children[rightIdx - 1] as HTMLElement | undefined) ?? null
@@ -2726,7 +2622,7 @@ function applySettingsBlur(px: number): void {
  *  the frame. The frame's translucent bg-base sits UNDER the sidebar, so
  *  reducing the main-bg opacity stacked a second alpha onto the sidebar; moving
  *  the alpha onto the column keeps the sidebar owned by its own slider. The
- *  rightbar (DSH 0.1.5-rc.1+) is intentionally NOT tinted here — it sits on
+ *  rightbar is intentionally NOT tinted here — it sits on
  *  its own grid track, paints its own surfaces from its own tokens, and
  *  inheriting the main-bg tint would blend it into the page and make the
  *  right panel disappear. */
@@ -2763,7 +2659,7 @@ export function applyPartBlurs(blurs: PartBlurs): void {
   discoverParts()
   // The bg blur frosts the wallpaper behind the main content column; the
   // frame itself stays unblurred so the sidebar is never double-frosted by
-  // both the bg and sidebar sliders. The rightbar (DSH 0.1.5-rc.1+) is
+  // both the bg and sidebar sliders. The rightbar is
   // intentionally untouched: the host's own panel sits inside the rightbar
   // and paints from its own tokens, so a backdrop-filter there would bleed
   // the wallpaper into the panel surface and break the focused-tab chrome.

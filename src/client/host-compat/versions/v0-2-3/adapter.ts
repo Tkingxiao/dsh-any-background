@@ -139,8 +139,8 @@
  *     and 19. This source check does not claim a React 19 runtime boot.
  * These are source checks, supplemented by a browser fixture using tagged host
  * CSS and the plugin's real blur functions. No complete alpha.3 host, live RPC
- * or native desktop shell was booted for this review. See
- * docs/compat-review-2026-12-02.md for results and their limits.
+ * or native desktop shell was booted for that check. See
+ * docs/host-adaptation.md for the evidence classes and their limits.
  *
  * RE-CHECKED AT `0.2.3-alpha.4` FROM TAGGED SOURCE (2026-12-08).
  * AppFrame retains the three column classes and rightbar anchor; sidebar
@@ -162,7 +162,7 @@
  * passed plugin loading, desktop/mobile settings, color/strength persistence,
  * reload, zero-strength removal, upload/media and 401/403 admission checks.
  * No native desktop shell was exercised.
- * See docs/compat-review-2026-12-08.md for verification and runtime limits.
+ * See docs/host-adaptation.md for verification classes and runtime limits.
  *
  * @module
  */

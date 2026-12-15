@@ -1837,7 +1837,8 @@ export function apply(ctx: any): void {
   // that throws must not take the `read` RPC down with it — that is the call the
   // UI restores the whole theme from — so the failure answer is `unknown`, which
   // sends the client half back to DOM-shape probing.
-  const hostInfo: Promise<HostInfo> = resolveHostInfo(ctx.profileContext?.installAnchor).catch(e => {
+  const profile = typeof ctx.get === 'function' ? ctx.get('profileContext') : ctx.profileContext
+  const hostInfo: Promise<HostInfo> = resolveHostInfo(profile?.installAnchor).catch(e => {
     console.warn('dsh-any-background: host release detection failed, falling back to DOM probing', e)
     return UNKNOWN_HOST_INFO
   })
@@ -1847,20 +1848,26 @@ export function apply(ctx: any): void {
   // inject" on hosts where webServer is not yet resolvable at apply time.
   // The RPC channel is mounted here directly through `webServer.register`
   // (rather than `connection.rpc.handle`, whose effect binds to the connection
-  // service's own context and never mounts on some 0.1.5 hosts), mirroring the
-  // working `/api` route. New hosts enforce Host/Origin and credentials in
-  // WebServer via auth:required; older hosts require requestRejection here.
+  // service's own context), mirroring the working `/api` route. Modern hosts
+  // authenticate in WebServer and pass the admitted peer to the handler.
   ctx.inject(['connection', 'webServer'], (webCtx: any) => {
-    const requestRejection = (req: any): number | undefined =>
-      typeof webCtx.connection.requestRejection === 'function'
-        ? webCtx.connection.requestRejection(req) : undefined
+    const requestRejection = (req: any, peer: unknown): number | undefined => {
+      if (peer !== undefined) return undefined
+      if (typeof webCtx.connection.requestRejection === 'function') return webCtx.connection.requestRejection(req)
+      if (typeof webCtx.connection.admit === 'function') {
+        const admission = webCtx.connection.admit(req)
+        return 'rejection' in admission ? admission.rejection : undefined
+      }
+      // Custom compositions without either capability still use route auth.
+      return undefined
+    }
     webCtx.effect(
       () => webCtx.webServer.register({
         kind: 'prefix',
         path: RPC_CHANNEL,
         auth: 'required',
-        handler: async (req: any, res: any) => {
-          const rejection = requestRejection(req)
+        handler: async (req: any, res: any, peer: unknown) => {
+          const rejection = requestRejection(req, peer)
           if (rejection !== undefined) {
             res.writeHead(rejection)
             res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
@@ -1932,8 +1939,8 @@ export function apply(ctx: any): void {
     // The GET/HEAD serve routes stay open (the browser's <img>/<video> fetches
     // carry no auth headers); the POST upload routes get the same Host/Origin
     // fence as the RPC channel so a stray cross-origin page cannot write files.
-    const fenceUpload = (handler: (req: any, res: any) => Promise<void>) => (req: any, res: any): void => {
-      const rejection = requestRejection(req)
+    const fenceUpload = (handler: (req: any, res: any) => Promise<void>) => (req: any, res: any, peer: unknown): void => {
+      const rejection = requestRejection(req, peer)
       if (rejection !== undefined) {
         res.writeHead(rejection)
         res.end(rejection === 401 ? 'unauthorized' : 'forbidden')

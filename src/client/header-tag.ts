@@ -7,7 +7,7 @@
  * primitives, which PORTAL the list to `document.body`. A portaled list is not a
  * DOM descendant of the header — no ancestor selector can reach it — and the
  * primitive emits no `id`/`aria-controls` back-link to its anchor either. Pure
- * CSS class matching was the remaining option, but 0.1.7 broke the shapes this
+ * CSS class matching was the remaining option, but host portal changes broke the shapes this
  * plugin relied on: open-in-app moved from in-place to `portal` (so the old
  * `:not(_portal)` discriminator no longer selected it), and the session row menu
  * became a dynamic `sidebar.workspaces.session.menu.item` slot whose rows are no
@@ -45,8 +45,8 @@
  * header dropdowns are transient (opening one closes the others), so this is a
  * guard rather than the common path.
  *
- * THE SURFACE MARKER IS PART OF THE CANDIDATE SET (`0.2.1-alpha.3` and up).
- * That release moved the background-job list onto the shared `MenuSurface`, whose
+ * THE SURFACE MARKER IS PART OF THE CANDIDATE SET.
+ * The background-job list uses shared `MenuSurface`, whose
  * root carries NO role — the `<ul>` inside it is now a paint-free `.menuBody`
  * (`JobListAction.module.css` dropped its own `background`/`backdrop-filter`), and
  * the fill plus the frost live on the surface's `.material` child. Keyed on roles
@@ -54,8 +54,7 @@
  * job list kept the stock look. `data-menu-material` is the surface's own semantic
  * marker (`MenuSurface.tsx`), so the tag rides it: the tokens land on the surface
  * root, which is the nearest ancestor of `.material`, and inherit down into it.
- * The pre-migration shape (a self-painting `<ul class*="_menu">`) stays matched by
- * the header group's class-shape arm, so both eras are styled by one rule set.
+ * Runtime tagging claims surfaces structurally, without relying on class names.
  *
  * @module
  */
@@ -69,11 +68,8 @@ export const HEADER_POPOVER_ATTR = 'data-dsh-any-header-popover'
 /** Portaled popovers a header trigger can own. */
 const POPOVER_SELECTOR = '[role="menu"], [role="tree"], [role="dialog"], [data-menu-material]'
 
-/** Which session-header slot anchors to watch — supplied by the host adapter,
- *  because the set is not the same on every release: 0.1.6-alpha.2 registers a
- *  sixth (`.leading`) that neither the line before nor the line after has.
- *  Memoised on the array identity, which the adapter keeps stable until the
- *  release verdict lands. */
+/** Session-header slot anchors come from the release adapter and stay stable
+ *  until the detected host verdict changes. */
 let slotAnchorCache: { keys: readonly string[]; selector: string } | null = null
 function headerSlotAnchors(): string {
   const keys = hostAdapter().surface.headerSlotKeys
@@ -98,10 +94,8 @@ function headerTriggerOpen(): boolean {
  *  so the card is mounted in place, inside `[data-slot="conversation.session.header
  *  .utilities"]` — a DOM descendant of the row, exactly where a header trigger's own
  *  popover belongs. Keyed on `parentElement === body` alone it was never claimable, and
- *  the only thing that styled it at all was the header group's
- *  `[role="menu"][class*="_denseList"]:not([class*="_portal"])` arm — which dies the
- *  moment the host drops `dense` (or adds a header popover that is not a dense menu),
- *  and leaves the surface following the card slider while it sits in the title row.
+ *  runtime ownership follows the expanded header trigger and slot anchor, not a
+ *  class-name fallback that can go stale when the host changes its presentation.
  *
  *  A popover that is neither portaled nor inside a header anchor stays foreign: that is
  *  the composer's in-place lists (permission / command / model), which the card group

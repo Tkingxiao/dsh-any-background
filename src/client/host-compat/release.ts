@@ -1,9 +1,8 @@
 /**
  * The client-side half of the front door: where the release verdict lands.
  *
- * The browser cannot detect the host release — the client context exposes no
- * version field, and the app manifest that states it is only readable on the node
- * half. So `src/host-compat/detect.ts` resolves it there and the verdict travels
+ * The optional browser boot release describes the page at startup. The serving
+ * profile is resolved by `src/host-compat/detect.ts` and the verdict travels
  * in the `read` RPC payload (see `client/rpc.ts`, which calls `adoptHostInfo`).
  *
  * This module only HOLDS the verdict and tells subscribers when it changes. It

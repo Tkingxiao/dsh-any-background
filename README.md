@@ -4,14 +4,14 @@
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-any-background?color=4d6bfe"></a>
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm monthly downloads" src="https://img.shields.io/npm/dm/dsh-any-background?color=4d6bfe"></a>
   <a href="https://github.com/Tkingxiao/dsh-any-background/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/npm/l/dsh-any-background?color=4d6bfe"></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="Supported DSH versions: 0.2.1 ~ 0.2.3-alpha.4 and above" src="https://img.shields.io/badge/DSH-0.2.1%20~%200.2.3--alpha.4%2B-4d6bfe" /></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="DSH 0.2.2-alpha.2 through 0.3.0" src="https://img.shields.io/badge/DSH-0.2.2--alpha.2%20~%200.3.0-4d6bfe" /></a>
   <a href="https://github.com/topics/dsh-better-sidebar"><img alt="Plugin ecosystem: GitHub topic dsh-better-sidebar" src="https://img.shields.io/badge/plugin%20ecosystem-topic%20dsh--better--sidebar-4d6bfe" /></a><br /><br />
   <a href="https://github.com/Tkingxiao/dsh-any-background"><img src="https://img.shields.io/github/stars/Tkingxiao/dsh-any-background?style=social" alt="GitHub stars"></a>
 </p>
 
 English | [中文](README.zh.md)
 
-A **DeepSeek Harness** appearance plugin: custom theme color, background wallpaper (image / video / algorithmically generated), and per-surface opacity & blur control. Compatible with **DSH `0.2.1` through `0.2.3-alpha.4` — and every host release above it**.
+A **DeepSeek Harness** appearance plugin with custom theme colors, image, video and generated wallpapers, and opacity and blur controls for each surface. Supports **DSH `0.2.2-alpha.2` through `0.3.0`**.
 
 ---
 
@@ -123,24 +123,19 @@ pnpm dsh web
 
 ## Compatibility
 
-- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness): `0.2.1` ~ `0.2.3-alpha.4`, and everything above it.** Hosts below 0.2.1 are no longer supported. The gate names each verified build and then closes with an uncapped `>=0.2.1-alpha.1`: the host enforces exactly this list (its `app-boot` reads `engines.dsh` when present and ignores peerDependencies), so a range that runs out is a wall in front of a plugin that would have kept working.
+- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness) supports `0.2.2-alpha.2` through `0.3.0` inclusive.** All `0.3.0` prereleases can load using the same adapter, including future alpha and RC builds. The first `0.3.1` prerelease and later versions are excluded.
 - **Verified builds** (`dsh.compatibility.dshReleases`):
 
   | Host build | Facts folder | Notes |
   |---|---|---|
-  | `0.2.1-alpha.1` ~ `0.2.1-rc.5` | `v0-2-1` | facts unchanged across the line, folded into one folder; every checked build gets its own row with an `exact` verdict |
-  | `0.2.2-alpha.2` / `0.2.2-alpha.3` | `v0-2-2` | tagged source checked; alpha.3's drawer mask preserves column discovery and the host's drawer z-71 still wins |
-  | `0.2.2-rc.1` | `v0-2-2` | checked on a real host: gate / RPC / boot self-check all pass; `exact` verdict |
-  | `0.2.2-rc.2` / `0.2.2-rc.3` | `v0-2-2` | re-read from both tags' source: same line, same answer; darwin-only sidebar wash tokens joined the 「侧边栏」 slider group |
-  | `0.2.2-rc.4` / `0.2.2-rc.5` | `v0-2-2` | source re-read: the whole diff against rc.3 in the packages this plugin speaks for is the `version` field in eight `package.json` files. **rc.5 also booted on a real isolated host**: gate, `read`, upload content key and the rendered page all passed with zero console errors; rc.4 is source-read only |
-  | `0.2.3-alpha.1` ~ `0.2.3-alpha.3` | `v0-2-3` | tagged source checked, including alpha.3's module moves and opt-in CSS isolation; tagged layout CSS tested with real plugin blur functions in Chrome. These three builds were not booted as complete hosts |
-  | `0.2.3-alpha.4` | `v0-2-3` | real isolated host passed plugin loading, settings, persistence/reload, uploads and authentication checks at desktop/mobile sizes; native status paint checked against all 21 tags. Open-drawer `transform:none` is preserved so fixed popovers escape the frosted column. Native desktop shells remain untested; see [December 8 review](docs/compat-review-2026-12-08.md) |
-  | above `0.2.3-alpha.4` | reuses the closest row | an unverified build takes that line's adapter, stated in the log |
+  | `0.2.2-alpha.2` ~ `0.2.2-rc.5` | `v0-2-2` | 7 registered builds; includes isolated web-host checks |
+  | `0.2.3-alpha.1` ~ `0.2.3-alpha.4` | `v0-2-3` | 4 registered builds; alpha.4 has an isolated web-host run |
+  | `0.3.0-alpha.1`, `0.3.0-rc.1`, `0.3.0-rc.2` | `v0-3-0` | pinned source and browser checks, plus isolated RC2 web testing |
+  | unrecognized line within the supported range | `unknown` | uses available public markers only |
 
-- **Facts are isolated per release**: the host release is resolved on the Node half and handed down through the `read` RPC; styling and logic only ask the adapter questions (who owns this surface, which layer carries the frost, which token fades a menu) and never compare version strings. Supporting a new host means adding one version folder and registering it.
-- **React**: the optional peer accepts React 18 and 19. A complete `0.2.3-alpha.4` web host with its bundled React 19.3.1 passed plugin loading and settings interaction. Details: [2026-12-08 compatibility review](docs/compat-review-2026-12-08.md).
+- **Adapter facts and verification limits**: release detection, module/slot contracts, HTTP admission, CSS/layout differences, historical web-host runs, and the reusable validation process are documented in the [host adaptation guide](docs/host-adaptation.md). React 18 and 19 are accepted; web smoke is not native desktop verification.
 - **A restart is needed after installing or updating the plugin**: the compatibility check runs while the profile is composed, not when the plugin is updated. Features that depend on a specific host structure (the right sidebar's panel blur, the official sidebar's "Theme" card) enable themselves only where that structure exists; everything else behaves identically across the range.
-- **[deepseek-harness-desktop](https://github.com/anywhere-labs/deepseek-harness-desktop)** — supported. Windows-only behavior (the caption band, the native window controls) applies on the desktop shell only.
+- **[deepseek-harness-desktop](https://github.com/anywhere-labs/deepseek-harness-desktop)** — the plugin can run in the desktop host; Windows-only caption-band and native-control styling applies there. Native shell composition is not covered by the current web-host checks.
 
 ## Permissions, side effects & boundaries
 
@@ -158,15 +153,14 @@ pnpm dsh web
 
 ## Changelog
 
+### 0.5.5
+- Raise the minimum supported DSH build to `0.2.2-alpha.2`; remove earlier host adapters, declarations, and old-structure selector fallbacks.
+- Support DSH `0.3.0-rc.2`. Shorter version ranges and a matching `dsh-home-paths` dependency fix dshmarket incorrectly reporting DSH 0.3 as incompatible (#47).
+- Restore the Theme navigation icon, keep English tabs visible in narrow settings panels and fix invisible button text in default themes. Reduced motion now skips delays when switching pages. See the [host adaptation guide](docs/host-adaptation.md).
+
 ### 0.5.4
 - Fix desktop shells such as dsh-tauri covering wallpapers with an opaque `#root` background (issue #46). Clear that background only while an image, video or generated wallpaper layer exists; removal or plugin disposal restores the shell's current background, including appearance styles injected later.
 - Add desktop/mobile browser regression checks for shell style ordering, visible wallpaper pixels and lifecycle cleanup. A complete DSH web host passed upload, reload and removal; native dsh-tauri window behavior remains untested. See the [verification record](docs/issue-46-2026-12-11.md).
-
-### 0.5.3
-- Add task status highlighting for unread completion, pending approval / plan review / question, and execution error. Completion and notification colors are independent; native acknowledgement clears reminders. Muted translucent tints, slim markers and text shadows preserve wallpaper detail. Includes persistence, profiles, export/import and a zero-strength reset.
-- Adapt to DSH `0.2.3-alpha.4`; synchronize all host gates, exact routing and lockfile specifiers. Check 21 tagged host versions across 52 browser layouts, including fixed popovers past the mobile drawer edge.
-- Fix settings persistence and uploads on modern hosts where Connection no longer provides `requestRejection`: declare WebServer authentication policies and retain the legacy fence. A complete alpha.4 host passed settings/reload, uploads, anonymous media loads, unauthorized 401 and foreign-Origin 403 checks.
-- Keep narrow settings pages inside their container when the navigation is wider than the available space; check page and input bounds at 320/390/620/1280px.
 
 ## License
 

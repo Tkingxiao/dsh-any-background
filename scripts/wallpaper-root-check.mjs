@@ -21,7 +21,7 @@ export async function checkWallpaperRoot(browser, code, output) {
       await page.addScriptTag({ content: code })
       await page.evaluate(() => {
         const a = window.dabAudit
-        a.adoptHostInfo({ version: '0.2.3-alpha.4' })
+        a.adoptHostInfo({ version: '0.3.0-alpha.1' })
         window.unmountDab = a.mountStaticStyles()
         a.cfg.blurs = Object.fromEntries(Object.keys(a.DEFAULT_CONFIG.blurs).map(key => [key, 0]))
         a.cfg.taskHighlight = { color: null, noticeColor: null, opacity: 0 }

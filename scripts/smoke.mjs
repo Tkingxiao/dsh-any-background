@@ -13,12 +13,14 @@
  * v0.2.9, and the「标题栏」 keys in 0.3.7). Run with `npm test`.
  */
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const home = mkdtempSync(join(tmpdir(), 'dab-smoke-'))
+const sandbox = mkdtempSync(join(tmpdir(), 'dab-smoke-'))
+const home = join(sandbox, '0.2.2-rc.5')
+mkdirSync(home)
 process.env.DSH_HOME = home
 const RPC_PATH = '/dsh-any-background'
 // The browser half calls `ctx.connection.rpc.call('/dsh-any-background',
@@ -26,17 +28,29 @@ const RPC_PATH = '/dsh-any-background'
 // POST <channel>/<endpoint> with the endpoint repeated as the envelope method.
 const NS = 'dshAnyBackground'
 const legacy = process.argv.includes('--legacy-auth')
+const directAdmission = process.argv.includes('--admit-auth')
+const admittedPeer = legacy || directAdmission ? undefined : { id: 'webserver-admitted-peer' }
+let admissionCalls = 0
 
 const warnings = []
 const originalWarn = console.warn
 console.warn = (...args) => { warnings.push(args.join(' ')) }
 
 const routes = new Map()
+const installAnchor = join(sandbox, 'package.json')
+writeFileSync(installAnchor, JSON.stringify({ name: directAdmission ? 'custom-composition' : '@deepseek-ai/dsh', version: '0.3.0-rc.2' }))
 const ctx = {
-  profileContext: {},
+  ...(legacy ? { profileContext: { installAnchor } } : { get: key => key === 'profileContext' ? { installAnchor } : undefined }),
   inject: (_deps, cb) => cb({
     effect: (fn) => { fn() },
-    connection: legacy ? { requestRejection: req => req.headers['x-smoke-reject'] === '1' ? 403 : undefined } : {},
+    connection: legacy
+      ? { requestRejection: req => req.headers['x-smoke-reject'] === '1' ? 403 : undefined }
+      : { admit: req => {
+        admissionCalls++
+        assert.equal(directAdmission, true, 'already admitted WebServer requests must not reauthenticate')
+        const rejection = Number(req.headers['x-smoke-reject'])
+        return [401, 403, 503].includes(rejection) ? { rejection } : { peer: { id: 'direct-peer' } }
+      } },
     webServer: {
       register: (route) => {
         routes.set(route.path, route)
@@ -60,7 +74,7 @@ for (const route of routes.values()) {
 }
 
 const server = createServer((req, res) => {
-  void prefix.handler(req, res)
+  void prefix.handler(req, res, admittedPeer)
 })
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
 const { port } = server.address()
@@ -82,20 +96,24 @@ const configFile = join(home, '.dsh-any-background-data', 'theme-config.json')
 const onDisk = () => JSON.parse(readFileSync(configFile, 'utf8'))
 
 try {
-  if (legacy) {
+  if (legacy || directAdmission) {
     for (const route of [RPC_PATH, '/dsh-any-background/wallpaper/upload', '/dsh-any-background/video/upload', '/dsh-any-background/font/upload']) {
       const rejectedServer = createServer((req, res) => { void routes.get(route).handler(req, res) })
       await new Promise(resolve => rejectedServer.listen(0, '127.0.0.1', resolve))
       try {
-        const denied = await fetch(`http://127.0.0.1:${rejectedServer.address().port}${route}`, {
-          method: 'POST', headers: { 'x-smoke-reject': '1' },
-        })
-        assert.equal(denied.status, 403, `${route}: legacy request fence remains enforced`)
+        for (const status of directAdmission ? [401, 403, 503] : [403]) {
+          const denied = await fetch(`http://127.0.0.1:${rejectedServer.address().port}${route}`, {
+            method: 'POST', headers: { 'x-smoke-reject': legacy ? '1' : String(status) },
+          })
+          assert.equal(denied.status, status, `${route}: request admission remains enforced`)
+        }
       } finally { await new Promise(resolve => rejectedServer.close(resolve)) }
     }
   }
   // 1. A fresh home materializes defaults, including the「标题栏」keys.
   const first = await rpc('read', {})
+  assert.deepEqual(first.host, directAdmission ? { version: null, channel: 'unknown' } : { version: '0.3.0-rc.2', channel: '0.3.0' },
+    'use the DSH install anchor, never a custom manifest version or the home directory name')
   assert.equal(first.firstRun, true, 'first read should report firstRun')
   assert.equal(first.config.blurs.headerBar, 30, 'default blurs.headerBar')
   assert.equal(first.config.headerBarOpacity, 0.5, 'default headerBarOpacity')
@@ -272,7 +290,7 @@ try {
   //    download), and accepts real PNG bytes.
   const uploadRoute = routes.get('/dsh-any-background/wallpaper/upload')
   assert.ok(uploadRoute !== undefined, 'wallpaper upload route registered')
-  const uploadServer = createServer((req, res) => { void uploadRoute.handler(req, res) })
+  const uploadServer = createServer((req, res) => { void uploadRoute.handler(req, res, admittedPeer) })
   await new Promise(resolve => uploadServer.listen(0, '127.0.0.1', resolve))
   try {
     const uploadBase = `http://127.0.0.1:${uploadServer.address().port}/dsh-any-background/wallpaper/upload`
@@ -311,29 +329,28 @@ try {
   const gateStrings = {
     'engines.dsh': manifest.engines.dsh,
     'dsh.compatibility.dsh': manifest.dsh.compatibility.dsh,
+    'dependency @deepseek-ai/dsh-home-paths': manifest.dependencies['@deepseek-ai/dsh-home-paths'],
     ...Object.fromEntries(Object.entries(manifest.peerDependencies)
       .filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
       .map(([name, range]) => [`peer ${name}`, range])),
   }
   const verified = Object.keys(manifest.dsh.compatibility.dshReleases)
   assert.ok(verified.length > 0, 'dshReleases names no verified host build')
+  assert.equal(Object.keys(gateStrings).length, 9, 'engine, compatibility, home-paths and six client peers')
   for (const [where, range] of Object.entries(gateStrings)) {
     assert.equal(range, manifest.engines.dsh, `${where} disagrees with the enforced host gate`)
-    for (const release of verified) {
-      assert.ok(range.split(' || ').includes(release), `${where} does not name verified build ${release}`)
-    }
-    assert.match(range, /\|\| >=\d/, `${where} has no uncapped tail — the gate would fail closed on the next host (§C red line)`)
+    assert.ok(range.length <= 256, `${where} would be discarded by dshmarket (#47)`)
   }
   //    A FIFTH gate place lives outside package.json: `pnpm-lock.yaml` records each peer
   //    range as an importer `specifier`, and CI installs the publish job with
   //    `--frozen-lockfile`. Widen the range without re-resolving the lock and the release
   //    cuts a GitHub release whose npm publish silently never happens (`b25114a`, v0.5.1).
-  const lock = readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8')
+  const lock = readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
   const packagesAt = lock.indexOf('\npackages:')
   const importers = packagesAt > 0 ? lock.slice(0, packagesAt) : lock
-  for (const [name, range] of Object.entries(manifest.peerDependencies)) {
+  for (const [name, range] of Object.entries({ ...manifest.peerDependencies, ...manifest.dependencies })) {
     if (!name.startsWith('@deepseek-ai/dsh')) continue
-    const spec = new RegExp(`'${name}':\\n[ ]*specifier: (.+)`).exec(importers)?.[1]?.trim()
+    const spec = new RegExp(`'${name}':\\n[ ]*specifier: (.+)`).exec(importers)?.[1]?.trim().replace(/^'(.*)'$/, '$1')
     assert.equal(spec, range,
       `pnpm-lock.yaml disagrees with package.json for ${name} — CI's --frozen-lockfile install fails and the release never reaches npm (§C)`)
   }
@@ -372,9 +389,10 @@ try {
     'lib/client.js must retain alpha modulation (color-mix) for :not(pre)>code',
   )
 
-  originalWarn(`smoke: PASS (${legacy ? 'legacy connection fence' : 'WebServer route auth'}) — settings, profiles, rotation pool, uploads, version gate`)
+  if (!legacy) assert.equal(admissionCalls > 0, directAdmission, 'direct admission only runs without a WebServer peer')
+  originalWarn(`smoke: PASS (${legacy ? 'requestRejection' : directAdmission ? 'connection.admit' : 'WebServer admitted peer'}) — settings, profiles, rotation pool, uploads, version gate`)
 } finally {
   console.warn = originalWarn
   await new Promise(resolve => server.close(resolve))
-  rmSync(home, { recursive: true, force: true })
+  rmSync(sandbox, { recursive: true, force: true })
 }

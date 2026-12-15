@@ -69,13 +69,6 @@ export function startBetterSidebarWatch(): () => void {
 }
 
 // ── Native right-Sidebar capability ───────────────────────────────────────────
-// CORRECTION: the native right Sidebar is NOT a 0.1.6+ introduction. It ships and
-// is enabled on 0.1.5-rc.2 already — `@deepseek-ai/dsh-client-ui-sidebar-right`
-// is a `dsh-web-app` dependency and its `ui-sidebar-right` entry is in that
-// release's `cordis.patch.yml`, and `ctx.sidebarRightTabs` is provided there
-// too. An earlier revision of this module treated the service as a "0.1.6+"
-// probe, which wrongly suppressed the better-sidebar page on 0.1.5.
-//
 // The real release comes from `host-compat/` (resolved on the Node half, where the
 // launcher's on-disk layout is readable). This flag now only records whether the
 // native registry service was actually CONFIRMED on this host — a runtime

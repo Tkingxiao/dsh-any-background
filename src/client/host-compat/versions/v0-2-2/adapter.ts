@@ -1,13 +1,9 @@
 /**
  * Adapter for the DSH `0.2.2` patch line, verified at `0.2.2-alpha.2`.
  *
- * A second MINOR line opened (`0.2.2-alpha.2` is the `alpha` dist-tag; no `alpha.1`
- * was ever published), and the answer it gives is the `0.2.1` folder's. That is a
- * claim this file has to earn rather than inherit — `0.2.2-alpha.2` is a large
- * release: across the 296 `@deepseek-ai/dsh-*` packages of a `0.2.1-rc.5` install,
- * 1151 shipped files changed, 1709 were added and 57 removed. What matters is that
- * none of them is a fact this plugin speaks for. Every claim below was read out of
- * the published artifacts of `0.2.2-alpha.2` and compared against `0.2.1-rc.5`.
+ * The 0.2.2 adapter is based on the published 0.2.2-alpha.2 build. Current
+ * supported-build evidence and follow-up checks are listed below; this adapter
+ * does not provide compatibility for earlier host lines.
  *
  * Earned (identical, so the same constants are returned):
  *   · The z-index ladder of §2-T is byte-for-byte the load-bearing one:
@@ -50,8 +46,8 @@
  *      `ui-settings-general`'s sidebar nav hover, and that rule is gone with it — the
  *      host stopped painting the hover at all. `paletteTokens()` still emits the token
  *      (`utils/color.ts`, both scheme blocks), which on this line writes a custom
- *      property nobody reads. Harmless, still correct on 0.2.0/0.2.1, and NOT a reason
- *      to branch: nothing regressed relative to the host's own default.
+ *      property nobody reads on this build. It is not an adapter input and is
+ *      intentionally not used to add a release-specific branch.
  *   2. `ui-plugin-manager` gained a NEW consumer of `--dsw-alias-bg-base` — the token
  *      the 「主界面」 slider takes over:
  *      `.…_pageBar[data-natural]:before{background:var(--dsw-alias-bg-base);pointer-events:none;
@@ -92,8 +88,7 @@
  * `--dsw-font-family:var(--dsh-font-family-text-default)` instead of the nested
  * `var(--dsh-font-family-text, …), …` (still a `body` declaration, so
  * `applyFontFace`'s `!important` still wins — §E); and `--dsh-dockkit-float-top`
- * is 0-hit on this tag, which would matter to the `0.2.0-rc.1` promotion rule but
- * NOT here, because this folder emits no promotion. These are VALUES the comments
+ * is 0-hit on this tag. These are VALUES the comments
  * quote, never inputs the adapter reads — it only asks for token NAMES.
  *
  * RE-CHECKED ON A REAL `0.2.2-rc.5` HOST (v0.5.1 dev loop, isolated

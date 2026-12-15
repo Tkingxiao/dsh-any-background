@@ -93,12 +93,7 @@ export function registerThemeSidebarTab(ctx: Ctx, opts: {
   store: ObservableStore<ThemeStoreState> | null
 }): void {
   const { store } = opts
-  // Fail soft on an unexpected store shape. `defineStore` has already shipped
-  // two different return shapes (an instance on newer builds, a
-  // `{ spec, create }` declaration on dsh-client-store 0.1.2-alpha.x), and
-  // binding a hook to the wrong one throws on every render — which the section's
-  // error boundary turns into a dead panel. Registering nothing leaves the
-  // settings panel working, which is the right trade.
+  // Bind only observable instances; missing capabilities leave settings usable.
   if (store === null || typeof store.getSnapshot !== 'function' || typeof store.subscribe !== 'function') {
     console.warn('dsh-any-background: no observable store instance on this host; the sidebar page stays unregistered')
     return
@@ -115,8 +110,7 @@ export function registerThemeSidebarTab(ctx: Ctx, opts: {
     // A host whose own right Sidebar already carries the appearance page would
     // show two identical entries on the same guide surface, so the better-sidebar
     // page stands down there. Driven by the host adapter, not by the native
-    // sidebar service: that service also ships on 0.1.5-rc.2, where this page
-    // must still register.
+    // sidebar service alone.
     const owner = sidebarGuideOwner()
     if (owner === 'host') return
     let disposeTab: (() => void) | null = null

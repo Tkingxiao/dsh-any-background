@@ -5,7 +5,7 @@
  * header-popover tagging, better-sidebar detection, the settings nav icon), so
  * every DOM batch — streaming tokens, keystrokes — paid four native dispatches.
  * The bus keeps ONE observer with the union of the options anyone needed:
- * childList + subtree (parts / header / nav) plus `aria-expanded` attribute
+ * childList + subtree (parts / header / sidebar) plus `aria-expanded` attribute
  * flips (header). A listener that only cares about body-level mounts filters
  * inside its own callback; a listener that needs the records gets them
  * verbatim.

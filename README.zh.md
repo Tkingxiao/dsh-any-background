@@ -4,14 +4,14 @@
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm 版本" src="https://img.shields.io/npm/v/dsh-any-background?color=4d6bfe"></a>
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm 月下载量" src="https://img.shields.io/npm/dm/dsh-any-background?color=4d6bfe"></a>
   <a href="https://github.com/Tkingxiao/dsh-any-background/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/npm/l/dsh-any-background?color=4d6bfe"></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="支持的 DSH 版本：0.2.1 ~ 0.2.3-alpha.4 及其上" src="https://img.shields.io/badge/DSH-0.2.1%20~%200.2.3--alpha.4%2B-4d6bfe" /></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="支持 DSH 0.2.2-alpha.2 至 0.3.0" src="https://img.shields.io/badge/DSH-0.2.2--alpha.2%20~%200.3.0-4d6bfe" /></a>
   <a href="https://github.com/topics/dsh-better-sidebar"><img alt="插件生态：GitHub topic dsh-better-sidebar" src="https://img.shields.io/badge/%E6%8F%92%E4%BB%B6%E7%94%9F%E6%80%81-topic%20dsh--better--sidebar-4d6bfe" /></a><br /><br />
   <a href="https://github.com/Tkingxiao/dsh-any-background"><img src="https://img.shields.io/github/stars/Tkingxiao/dsh-any-background?style=social" alt="GitHub stars"></a>
 </p>
 
 [English](README.md) | 中文
 
-一个 **DeepSeek Harness** 外观插件：自定义主题色、背景壁纸（图片 / 视频 / 算法生成），以及逐表面的透明度与模糊度控制。兼容 **DSH `0.2.1` 直至 `0.2.3-alpha.4`，其上所有版本一并放行**。
+一个 **DeepSeek Harness** 外观插件，支持自定义主题色、图片、视频和生成壁纸，以及逐表面的透明度与模糊度控制。适用于 **DSH `0.2.2-alpha.2` 至 `0.3.0` 正式版**。
 
 ---
 
@@ -123,24 +123,19 @@ pnpm dsh web
 
 ## 兼容性
 
-- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness)：`0.2.1` ~ `0.2.3-alpha.4`，其上所有版本一并放行。** 0.2.1 以下的老版本不再支持。门禁先逐一列出核对过的构建，再以不设上界的 `>=0.2.1-alpha.1` 收尾——宿主强制的正是这份列表（`engines.dsh` 存在时宿主只看它自己），范围没写到的版本会在导入任何模块之前被整行禁用。
+- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness) 支持 `0.2.2-alpha.2` 至 `0.3.0` 正式版。** `0.3.0` 的所有预发布版都可加载，后续 alpha、RC 沿用同一适配器。从 `0.3.1` 的首个预发布版起停止放行。
 - **核对过的构建**（`dsh.compatibility.dshReleases`）：
 
   | 宿主构建 | 事实目录 | 说明 |
   |---|---|---|
-  | `0.2.1-alpha.1` ~ `0.2.1-rc.5` | `v0-2-1` | 事实未变，并入同一份；每个核对过的构建各占一行，判定为 `exact` |
-  | `0.2.2-alpha.2` / `0.2.2-alpha.3` | `v0-2-2` | 已核对 tag 源码；alpha.3 新增抽屉遮罩后，三列定位仍正确，宿主抽屉的 z-71 仍优先 |
-  | `0.2.2-rc.1` | `v0-2-2` | **真机核对**：门禁 / RPC / 开机自检全过；判定 `exact` |
-  | `0.2.2-rc.2` / `0.2.2-rc.3` | `v0-2-2` | 从两个 tag 的源码逐条重读：同一条补丁线、同一份答案；darwin 专属的侧栏 wash 令牌已并入「侧边栏」滑块组，其它平台不生效 |
-  | `0.2.2-rc.4` / `0.2.2-rc.5` | `v0-2-2` | 源码逐条重读：相对 rc.3，本插件涉及的包里只有八个 `package.json` 的 `version` 字段变了。**rc.5 另做了真机隔离档案核对**：门禁、`read`、上传内容键与页面渲染全过、0 控制台错误；rc.4 仅源码重读 |
-  | `0.2.3-alpha.1` ~ `0.2.3-alpha.3` | `v0-2-3` | 已核对 tag 源码，包括 alpha.3 的模块迁移和可选 CSS 隔离；另在 Chrome 用各 tag 布局 CSS 和插件真实模糊函数核对。这三个构建未启动完整宿主 |
-  | `0.2.3-alpha.4` | `v0-2-3` | 隔离的真实宿主已通过插件加载、设置、保存/刷新、上传和鉴权检查，覆盖桌面/窄屏；21 个 tag 均已验证高亮。保留抽屉打开时的 `transform:none`，固定浮层可越过磨砂列边缘。原生桌面壳未实测，见 [12 月 8 日核查报告](docs/compat-review-2026-12-08.md) |
-  | `0.2.3-alpha.4` 之上 | 沿用该行最近的核对结果 | 未核对的新构建取档位并写日志 |
+  | `0.2.2-alpha.2` ~ `0.2.2-rc.5` | `v0-2-2` | 登记 7 个构建；包含隔离 web 宿主检查 |
+  | `0.2.3-alpha.1` ~ `0.2.3-alpha.4` | `v0-2-3` | 登记 4 个构建；alpha.4 有隔离 web 宿主运行记录 |
+  | `0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.2` | `v0-3-0` | 固定源码与浏览器回归，RC2 另有隔离 Web 实测 |
+  | 范围内无法识别的版本线 | `unknown` | 仅使用可识别的公开标记 |
 
-- **版本事实按 release 隔离**：宿主版本由 Node 半侧解析、随 `read` RPC 下发，样式与逻辑只向适配层提问（这块表面归谁、磨砂挂在哪一层、菜单该重写哪些令牌），不比较版本字符串；适配新宿主 = 新增一个版本目录并在注册表登记。
-- **React**：可选 peer 同时接受 React 18 和 19；本轮已在内置 React 19.3.1 的完整 `0.2.3-alpha.4` web 宿主验证插件加载和设置交互。详见 [2026-12-08 兼容核查报告](docs/compat-review-2026-12-08.md)。
+- **适配事实与验证边界**：版本检测、模块/slot 契约、HTTP 准入、CSS/布局差异、历史 web 宿主验证及可复用的核对流程见[宿主适配指南](docs/host-adaptation.md)。React 18 与 19 均在 peer 范围内；web smoke 不等于原生桌面验证。
 - **安装或更新插件后仍需重启宿主**：兼容检查发生在组装 profile 时，而不是插件更新时。依赖特定宿主结构的功能（右侧栏面板模糊、官方侧栏「主题」卡片）只在对应宿主上启用，其余功能在整个范围内表现一致。
-- **[deepseek-harness-desktop](https://github.com/anywhere-labs/deepseek-harness-desktop)** — 支持。Windows 专属行为（标题条带、原生按钮区）只在桌面壳上生效。
+- **[deepseek-harness-desktop](https://github.com/anywhere-labs/deepseek-harness-desktop)** — 插件可运行于桌面宿主；Windows 专属的标题条带与原生按钮样式只在该环境生效。当前 web 宿主检查不覆盖原生桌面合成。
 
 ## 权限、副作用与边界
 
@@ -158,15 +153,14 @@ pnpm dsh web
 
 ## 更新记录
 
+### 0.5.5
+- 将 DSH 最低支持版本提高到 `0.2.2-alpha.2`；移除更早宿主适配器、声明与旧结构选择器回退。
+- 适配 DSH `0.3.0-rc.2`。缩短版本声明并同步 `dsh-home-paths` 依赖，修复 dshmarket 将 0.3 误判为不兼容的问题（#47）。
+- 修复主题导航图标、窄屏英文标签被裁切、默认主题下按钮文字与底色相同的问题。启用减少动态效果时，切换页面不再等待卡片动画。详见[宿主适配指南](docs/host-adaptation.md)。
+
 ### 0.5.4
 - 修复 dsh-tauri 等桌面壳的不透明 `#root` 背景遮住壁纸的问题（issue #46）。仅在图片、视频或生成背景层存在时清理该背景；移除壁纸或卸载插件后恢复宿主当前背景，也能覆盖晚于插件注入的外观样式。
 - 增加桌面与窄屏浏览器回归，检查宿主样式注入顺序、壁纸实际像素及生命周期清理。完整 DSH web 宿主通过上传、刷新与移除检查；原生 dsh-tauri 窗口未实测，见[验证记录](docs/issue-46-2026-12-11.md)。
-
-### 0.5.3
-- 增加任务状态高亮，覆盖完成未读、待审批 / 计划待审 / 待回答和执行错误。完成与通知颜色独立，已读或处理提醒后自动撤销；低饱和半透明底色、细状态条和文字阴影保留壁纸细节，覆盖持久化、外观档案、主题导出/导入和强度归零恢复。
-- 适配 DSH `0.2.3-alpha.4`，同步全部门禁、精确版本路由与锁文件范围；21 个宿主 tag、52 个浏览器布局用例通过，覆盖移动抽屉外的固定浮层。
-- 修复新版 Connection 移除 `requestRejection` 后设置无法保存、文件无法上传的问题：显式声明 WebServer 鉴权策略并保留旧版围栏。完整 alpha.4 宿主已验证设置/刷新、上传、媒体加载、未授权 401 和外域 Origin 403。
-- 修复窄屏设置页被导航内容撑宽、输入控件移出容器的问题；增加 320/390/620/1280px 的页面与控件边界检查。
 
 ## 许可
 

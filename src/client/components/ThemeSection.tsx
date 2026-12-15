@@ -13,9 +13,9 @@
  * adaptation lives in the stylesheet's container queries, which measure the
  * shell itself rather than assuming either surface's width.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react'
 import type { ThemeSectionProps } from '../types'
-import { ensureUiCss, NAV_ITEM_H, NAV_GAP } from './ui.css'
+import { mountUiCss, NAV_ITEM_H, NAV_GAP } from './ui.css'
 import { SunIcon, DropletIcon, LayersIcon, PhotoIcon, SlidersIcon, FontIcon, CheckIcon, AlertIcon } from './icons'
 import { ErrorBoundary } from './ErrorBoundary'
 import { Portal } from './Portal'
@@ -29,7 +29,7 @@ import { ProfilePage } from './pages/ProfilePage'
 export type ThemeSurface = 'settings' | 'sidebar'
 
 export function ThemeSection(props: ThemeSectionProps & { surface?: ThemeSurface }) {
-  ensureUiCss()
+  useInsertionEffect(mountUiCss, [])
   const { t } = props
   const surface = props.surface ?? 'settings'
   const [page, setPage] = useState(0)

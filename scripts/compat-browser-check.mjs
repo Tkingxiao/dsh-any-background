@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { SUPPORTED_RELEASES } from '../src/host-compat/channel.ts'
 import { UI_CSS } from '../src/client/components/ui.css.ts'
 import { checkWallpaperRoot } from './wallpaper-root-check.mjs'
+import { checkMenuSurfaces } from './menu-surface-check.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const [hostArg, outputArg, beforeArg] = process.argv.slice(2)
@@ -69,8 +70,8 @@ try {
   for (const width of [320, 390, 620, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, reducedMotion: 'reduce' })
     try {
-      await page.setContent(`<style>body{margin:0;font:14px Arial}${UI_CSS}</style>
-        <div style="padding:0 16px"><div class="dab-root"><div class="dab-shell">
+      await page.setContent(`<!doctype html><style>body{margin:0;font:14px Arial}${UI_CSS}</style>
+        <div style="padding:0 16px"><div class="dab-root" data-dab-surface="settings"><div class="dab-shell">
           <nav class="dab-nav"><div class="dab-brand"><div class="dab-brand-tile">*</div>
             <div><div class="dab-brand-name">主题</div><div class="dab-brand-tag">外观定制</div></div></div>
             <div class="dab-nav-list">${['色彩', '界面', '字体', '背景', '配置'].map(label =>
@@ -82,7 +83,8 @@ try {
             <div class="dab-slider-block"><span class="dab-slider-label">高亮强度</span>
               <div style="display:flex;align-items:center;gap:10px"><input type="range" class="dab-slider">
                 <span class="dab-slider-val">100%</span><input type="number" class="dab-slider-num" value="100"></div>
-            </div></section></div></div></div></div>`)
+            </div></section><button class="dab-btn dab-btn-primary">Upload</button>
+            <button class="dab-chip is-active">Auto</button><span class="dab-type-check">✓</span></div></div></div></div>`)
       const bounds = await page.evaluate(() => {
         const root = document.querySelector('.dab-root').getBoundingClientRect()
         const body = document.querySelector('.dab-page').getBoundingClientRect()
@@ -91,12 +93,35 @@ try {
           const rect = el.getBoundingClientRect()
           return { left: rect.left, right: rect.right }
         })
-        return { root: { left: root.left, right: root.right }, body: { left: body.left, right: body.right },
+        const nav = document.querySelector('.dab-nav-list')
+        const tabsFit = () => nav.scrollWidth <= nav.clientWidth && [...nav.children].every(tab => {
+          const rect = tab.getBoundingClientRect()
+          return rect.left >= root.left && rect.right <= root.right + 0.5
+        })
+        const zh = tabsFit()
+        const labels = ['Color', 'Interface', 'Font', 'Background', 'Profile']
+        nav.querySelectorAll('button span:last-child').forEach((el, i) => { el.textContent = labels[i] })
+        document.querySelector('.dab-brand-tag').textContent = 'Appearance'
+        const en = tabsFit()
+        // DSH's default palette uses the same color for brand-text and brand-primary.
+        const legible = ['#111', '#eee'].every((fill, i) => {
+          const style = document.body.style
+          style.setProperty('--dsw-alias-brand-primary', fill)
+          style.setProperty('--dsw-alias-brand-text', fill)
+          style.setProperty('--dsw-alias-label-primary-inverted', i ? '#000' : '#fff')
+          return [...document.querySelectorAll('.dab-brand-tile,.dab-btn-primary,.dab-chip,.dab-type-check')].every(el => {
+            const cs = getComputedStyle(el)
+            return cs.color === (i ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)') && cs.color !== cs.backgroundColor
+          })
+        })
+        return { zh, en, legible, root: { left: root.left, right: root.right }, body: { left: body.left, right: body.right },
           overflow: card.scrollWidth > card.clientWidth, controls }
       })
       assert.ok(bounds.body.left >= bounds.root.left && bounds.body.right <= bounds.root.right + 0.5,
         `${width}px: settings page must stay inside its container: ${JSON.stringify(bounds)}`)
       assert.equal(bounds.overflow, false, `${width}px: highlight controls must fit`)
+      assert.ok(bounds.zh && bounds.en, `${width}px: all five navigation labels must fit in both locales`)
+      assert.ok(bounds.legible, `${width}px: icons and button labels must contrast with default light and dark fills`)
       assert.ok(bounds.controls.every(rect => rect.left >= bounds.root.left && rect.right <= bounds.root.right + 0.5),
         `${width}px: inputs must stay visible`)
       results.settings.push({ width, ...bounds })
@@ -122,6 +147,19 @@ try {
     assert.ok(dotSource.includes('data-state={state}') && rowSource.includes('<StateDot state={statuses[0].state}')
       && rowSource.includes('<span className={css.slot}>'), `${tag}: primary status remains in the leading slot`)
     assert.ok(classes.sidebarCol && classes.centerCol && classes.rightbarCol && classes.overlayLayer, `${tag}: missing column classes`)
+    const primitivePaths = execFileSync('git', ['ls-tree', '-r', '--name-only', tag, 'packages/client/ui-primitives/src'], { cwd: hostRoot, encoding: 'utf8' }).split(/\r?\n/)
+    let primitiveCss = ''
+    const primitiveClasses = {}
+    for (const name of ['MenuSurface', 'HoverCard']) {
+      const path = primitivePaths.find(path => path.endsWith(`/${name}.module.css`))
+      assert.ok(path, `${tag}: ${name} source CSS`)
+      const css = transform({ filename: path, code: execFileSync('git', ['show', `${tag}:${path}`], { cwd: hostRoot }), cssModules: { pattern: '[hash]_[local]' } })
+      primitiveCss += css.code.toString()
+      Object.assign(primitiveClasses, Object.fromEntries(Object.entries(css.exports).map(([key, value]) => [key, value.name])))
+    }
+    results.surfaces ??= []
+    results.surfaces.push(await checkMenuSurfaces(browser, code, { release, primitiveCss, classes: primitiveClasses,
+      themeSurface: !!primitiveClasses.surfaceTheme }, output))
     for (const [width, height, drawer] of [[1280, 800, false], [390, 844, false], ...(classes.drawerMask ? [[390, 844, true]] : [])]) {
       const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' })
       const pageErrors = []
@@ -260,8 +298,8 @@ try {
           assert.ok(sample.matchingSearch && sample.unchangedGeometry && sample.otherUntouched && sample.marked && sample.distinctStates, `${tag}: scoped status paint`)
         }
         assert.ok(measured.switched && measured.highlightCleared, `${tag}: resolved status / zero restores host paint`)
-        if (release === '0.2.3-alpha.4' && drawer) {
-          assert.equal(measured.active.sidebarTransform, 'none', 'alpha.4 open drawer must not trap fixed popovers')
+        if ((release === '0.2.3-alpha.4' || channel === '0.3.0') && drawer) {
+          assert.equal(measured.active.sidebarTransform, 'none', `${tag}: open drawer must not trap fixed popovers`)
           assert.equal(measured.active.popupEscapes, true, 'fixed popover remains visible past the frosted drawer edge')
         }
         assert.deepEqual(measured.own, { sidebar: ['sidebar'], center: ['center'], right: ['right'] })
@@ -275,7 +313,7 @@ try {
         assert.deepEqual(measured.cleared, { underlays: 0, classes: 0, position: measured.originalPosition, patched: false })
         assert.equal(measured.disposed, 0)
         assert.deepEqual(pageErrors, [])
-        if (release === '0.2.3-alpha.4') {
+        if (release === SUPPORTED_RELEASES.at(-1).release) {
           await page.evaluate(() => {
             const a = window.dabAudit
             a.mountStaticStyles()

@@ -17,17 +17,14 @@ export interface LocaleService {
 }
 export interface SlotsService {
   inject(slot: string, register: () => unknown): void
-  register(meta: Record<string, unknown>, component: () => unknown): unknown
+  register<Props>(meta: Record<string, unknown>, component: (props: Props) => unknown): unknown
 }
 export interface ConnectionService {
   rpc: { call(channel: string, endpoint: string, payload: unknown): Promise<unknown> }
 }
 /**
- * An observable store INSTANCE — what `defineStore` returns on newer host
- * builds. Older ones (`@deepseek-ai/dsh-client-store` 0.1.2-alpha.x) instead
- * return a declaration `{ spec, create(scopeKey) }` that the renderer
- * instantiates per scope, so the plugin must normalize before it reads
- * `getSnapshot` or `actions` off the object it asked for.
+ * Observable instance created by a supported host's `{ spec, create }` handle,
+ * or supplied directly by a custom composition.
  */
 export interface StoreInstance<S = ThemeStoreState> {
   getSnapshot: () => S
@@ -87,8 +84,7 @@ export interface PartBlurs {
   produced: number
   /** Header popovers: the Agent Team panel and the background-job list. */
   header: number
-  /** Session header bar — the conversation's title / actions / view-tab row.
-   *  Inert where the host renders that slot bare (before 0.1.7-alpha.1). */
+  /** Session header bar — the conversation's title / actions / view-tab row. */
   headerBar: number
 }
 

@@ -36,7 +36,7 @@
 | 版本事实按 release 隔离 | `src/host-compat/channel.ts`、`src/client/host-compat/versions/<目录>/` | 样式/逻辑代码里出现版本号比较 = 架构违规（§2-D） |
 | 静态样式表只有一张，顺序即语义 | `src/client/host-compat/styles.ts: buildStaticStyles()` | 挪动拼接顺序会改变胜负（§2-E） |
 | 动态写盘的另一半 | `style[data-plugin="…-tokens" / "-header" / "-exempt" / "-third-party" / "-wco" / "-parts" / "-table-fix"]` | 现场调试先看这几张表（§4.3），比读代码快 |
-| DOM 观察只有一个 observer、两棵树 | `src/client/dom-watch.ts`（bus：`body` 走 childList+subtree+`aria-expanded`，`head` 只走 childList） | 新的 DOM 观察订阅 bus 并选对 target，不要自建 observer（parts / header-tag / env / navIcon 四个原来各自一个）；`head` 那棵树只为开机自检看第三方样式表落地，按 record.target 路由且无人监听时不分配；最后一个退订自动断开 |
+| DOM 观察只有一个 observer、两棵树 | `src/client/dom-watch.ts`（bus：`body` 走 childList+subtree+`aria-expanded`，`head` 只走 childList） | 新的 DOM 观察订阅 bus 并选对 target，不要自建 observer（parts / header-tag / env 三个原来各自一个）；`head` 那棵树只为开机自检看第三方样式表落地，按 record.target 路由且无人监听时不分配；最后一个退订自动断开。设置图标用 `settings.section.icon`，不要改宿主导航 DOM |
 | 轮换到期/选图数学双端共享 | `src/shared/rotation.ts`（tsdown 内联进两个 bundle） | 改日/周/随机语义只改这一处；在任一半侧重写 = 两端推进失去一致性 |
 
 ---
@@ -102,7 +102,7 @@ button 或 div，fixture 必须从该 tag 的 `Rows.tsx` 读取真实标签及�
 
 ### B. RPC 通道与端点
 
-**症状**：装了插件后宿主全部 slash 命令 404；或 0.1.5 上设置根本不持久化。
+**症状**：装了插件后宿主全部 slash 命令 404；或设置无法持久化。
 
 **规则**：只用自己作用域的通道 —— `handle('/dsh-any-background')`，**绝不**碰共享 `/api`
 （`13fe424` 事故）；持久化路由要在插件自己的 webServer 作用域注册 prefix 路由并保留 Host/Origin
@@ -138,24 +138,22 @@ v0.5.3 核对 0.2.3-alpha.4 完整宿主时发现 `connection.requestRejection` 
 `dsh.compatibility.dshReleases` 在宿主产物里**没有任何消费者**（0.2.2-alpha.2 全量 grep 0 命中）：
 它是给人看的记录，不是门禁输入，值沿用 `compatible`，"怎么验证的"写进 README 兼容性表和适配器注释里。
 
-**红线**：**不要 fail closed**，收窄门禁 = 插件整包不可用。策略是"逐点名列举已验证构建 + 一个不封顶的 `>=`"。
+**门禁规则**：当前范围包含 `0.2.2-alpha.2` 至 `0.3.0`，拒绝 `0.3.1-0` 起的所有版本。范围用短分支区间，每个预发布线显式起算，避免 npm 对未命名 prerelease tuple 的默认拒绝；不要把区间写回超长枚举或隐式 `<=0.3.0`。范围要同时通过 npm 默认规则、`includePrerelease:true` 的宿主与 dshmarket，普通 `dsh-home-paths` 依赖也会被市场检查，必须同范围。只有明确调整策略才改边界，并同步更新版本登记、适配内容、README、记录和 lock specifier。
 装/更新插件后必须重启宿主（门禁在**组装 profile 时**跑，不在更新时跑）—— 这条要写进 issue 回复。
 
 ### D. 版本事实隔离
 
+- 宿主契约、版本差异和适配验证流程以 [`docs/host-adaptation.md`](docs/host-adaptation.md) 为维护入口；不要另开按日期滚动的兼容 review。
 - 新宿主 = 新增 `src/client/host-compat/versions/<目录>/` + `registry.ts` 一行 + `channel.ts` 的
-  `KnownChannel`/`channelOf`；目录名按**它事实验证过的 tag** 命名（`v0-2-1`、`v0-2-2`）。
-  支持下界是 `0.2.1`：0.1.x / 0.2.0 的事实目录（`v0-2-0-rc-1`、`v0-2-0-rc-2`）已删除，不再为
-  低于下界的宿主保留事实。
-- **跨补丁线即使答案相同也另开一份事实**（`v0-2-2` 之于 `v0-2-1`，0.2.2-alpha.2 逐条重读后无一项改动）。
-  理由不是形式主义：一份目录的结论是**在某一行的 tag 上读出来的**，"线变了但结论一样"这句话必须由新目录
-  自己写一遍并带上它的核对依据，否则旧目录的注释就在替它没读过的宿主作证。同一**线**内不需要（`rc.4`/`rc.5`
-  并入 `v0-2-1`，判定从 `line` 升 `exact`）。
+  `KnownChannel`/`channelOf`；目录记录实际检查的 tag 与源码 SHA。本次最低支持为 `0.2.2-alpha.2`，
+  早于 `0.2.2` 的宿主适配器、精确版本登记与结构回退均已移除。
+- 每条受支持 patch line 独立记录；跨 line 不借用未在目标 tag 上核对的旧结论。同一 line 的每个已核实构建
+  单独登记，版本检测只在 node 侧分类，CSS / UI 消费 capability，不直接比较版本号。
 - 消费方只问问题（`hostAdapter().menus.frostDecl`、`surface.headerSlotKeys`），不比对字符串。
 - 客户端**探测不到**宿主版本：版本由 Node 半解析（`ctx.profileContext.installAnchor`）随 `read`
   RPC 载荷下发，`release.ts: adoptHostInfo` 采纳 —— 所以 RPC 失败时跑的是 `unknown` 适配层，
   第一张静态表是 DOM 仲裁版，此为设计行为。
-- 未验证的新构建：夹到最近的行并在日志里说明（`detect.ts` 的 `exact` / `line` / `nearest`）。
+- 同线新构建：`line` 沿用已核对的线适配器；范围内未识别的新线使用 `unknown`，不要从 home 名或自定义清单推断版本。
   猜错至多影响一个滑块；门禁失败则整个插件不加载。
 - **删旧目录要连根删**：`SUPPORTED_RELEASES` 行、渠道键、失去引用者的常量（`LEGACY_MENU_SURFACE`、
   `prereleaseOf` 都是这么清掉的）。
@@ -195,7 +193,7 @@ v0.5.3 核对 0.2.3-alpha.4 完整宿主时发现 `connection.requestRejection` 
   中心列磨砂整层盖住悬出侧栏的段（issue #32）。修法与 #26 同族：把**磨砂侧栏列**整体提到
   `z-index:1`（`dab-part-blur-side`，随侧栏模糊值加/摘，网格轨道几何不重叠 → 只影响悬出浮层），
   不动浮层。安全边界逐个核对（阶梯全表见 §2-T）：宿主 `.overlayLayer{z-index:20}`
-  （0.2.0-rc.1 与 0.2.1-rc.3 逐字节一致）必须仍压在其上；`:has([role="dialog"])` 豁免必须**同时**
+  （0.3.0-alpha.1 源码核实）必须仍压在其上；`:has([role="dialog"])` 豁免必须**同时**
   归位 `z-index:auto` 与 `isolation:auto`——钉着 z-index 的列仍是层叠上下文，对话框会困在列里被
   overlay 压住。验证走 §4.2 mock（类落位 / computed z-index / dialog 豁免往返）+ §4.3 真机 A/B
   （旧包复现悬出段发糊、新包清晰，两次截图对照）。
@@ -322,13 +320,13 @@ v0.5.3 的完整 alpha.4 窄屏检查发现：单列 `1fr` 的自动最小宽度
   透明度可以无条件发，颜色必须等有条件（见 `applyWp` 注释）。
 - 到期轮换要在 `read` 里由服务端直接推进，首屏就是新壁纸，不做二次刷新（v0.2.5）。
 - 静态表在版本判定落地前是 `unknown` 版（DOM 仲裁），落地后整表替换 —— 两套不得同时存在于页面。
-- 页面直接读 `cfg` 的地方要订阅 `metaRev`，否则预设/导入/Profile 改完界面还显示旧值（v0.2.10）。
+- 页面直接读 `cfg` 的地方要订阅 `metaRev`，否则预设/导入/Profile 改完界面还显示旧值（配置同步回归）。
 
 ### Q. 插件互不越界
 
 不抢共享通道（§B）、不写别人的 slot、不假设别的插件的 DOM 或加载顺序；`dsh-better-sidebar` 是
 可选 peer，功能要探测它在不在（`startBetterSidebarWatch`）。宿主对不兼容插件是"跳过并警告"，
-宁可放弃功能，也不可将宿主带崩 —— 这条也是 §C 不收窄门禁的另一个理由。
+宁可放弃功能，也不可将宿主带崩 —— 不兼容插件应按宿主行为跳过并警告；本插件则遵守 §C 的明确最低支持线与不封顶未来范围，不得从历史低版本记录推导当前门禁。
 **反向的越界同样要查**：本插件改的是令牌而不是 `background`，所以"不越界"不止是"不写别人的节点"，
 还包括"别人的表面吃了我们接管的令牌时会不会塌"——那一类记在 §2-V。
 **插件自己抛出去的东西会带走宿主**：五页都包在 `components/ErrorBoundary.tsx` 里
@@ -350,7 +348,7 @@ release 标题与提交主题一致；issue 回复要带根因 + 验证数字 + 
 
 ### T. 层级阶梯与提层（插件写入 × 宿主自升层级 × 其他插件）
 
-宿主侧的 z-index 阶梯（0.2.1-rc.3 产物逐条核实；`overlayLayer` 一条在 0.2.0-rc.1 逐字节一致）：
+宿主侧的 z-index 阶梯（0.3.0-alpha.1 源码核实；桌面壳行为另行验证）：
 
 | 层 | z | 位置 |
 |---|---|---|
@@ -373,9 +371,7 @@ release 标题与提交主题一致；issue 回复要带根因 + 验证数字 + 
 4. `dab-part-blur-side` 磨砂侧栏列提层 z-1（§2-F，issue #32）——**提层上限是 1**：必须留在
    handle 11 / leadingSeat 15 / overlay 20 之下，body 级 portal 全部在其上。网格轨道几何不重叠，
    提层只改悬出列边缘的浮层归属。
-5. unknown 适配层的右栏 promotion `z-26/40`：仅当 DOM 无 dockkit 标记才生效
-   （`:not(:has([data-dockkit-host]…))`）。受支持的全部 release 都带 dockkit，故在已验证宿主上
-   恒为惰性；若未来某 release 去掉 dockkit，这条会越过 overlay(20)，必须重新核对。
+5. unknown 适配层的右栏 promotion 为空；不猜测新版本线的层级。
 
 **检查路径**（新增任何 z-index 或提层）：
 ① 对照上表，新值必须落在"需要压过的最高层"与"必须让位的最低层"之间；
@@ -470,6 +466,16 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 证据字面量、不是规则输入。把这样的构建升 `exact` 之前必须逐个产物核"规则输入掉没掉零"，
 并把变动的证据写进该目录的注释——只写"同线所以一样"就是让旧目录替它没读过的 tag 作证（§2-D）。
 
+### W. 设置壳与公开插槽（v0.5.5 / RC2）
+
+宿主的 `settings.section.icon` 按 section id 提供图标。不要在导航中按文字查找并替换 DOM；
+旧做法会漏掉图标，并随翻译或壳结构失效。最低支持的 `0.2.2-alpha.2` 没有该插槽，保留宿主
+默认图标即可。共享样式按打开的表面计数，最后一块卸载时清理；同一主题页内切页不得重复挂载。
+默认主题的 `brand-text` 可能与 `brand-primary` 相同，前景色用实际底色的对比色，不能假设名字
+代表相反颜色。窄屏用容器查询让五项导航换行且全部可点，不能隐藏标签或横向裁切；双语都要量。
+`prefers-reduced-motion` 下保留延迟仍会切页空白，应同时清延迟与过渡。回归走设置宽度 fixture
+（四个宽度、双语、明暗填充对比度）与真实宿主开关往返；模拟加载不等于完整宿主测试。
+
 ---
 
 ## 3. 改动 → 必查映射
@@ -480,7 +486,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 | 一条 CSS 规则（`wallpaper.ts` 常量） | `styles.ts` 里的**位置**（谁该赢）、优先级、`0` 与"未设置"两种取值各画出什么（§E 第 2 行） |
 | 认领 / 标记逻辑 | 单一持有者摘除、空态排除、portal 与就地两种形状、误认领邻居（dockkit / antd / 输入位）、teardown 能摘干净（§O） |
 | 磨砂（任何 `backdrop-filter`） | 是否压在宿主部件上（三宗罪）、模态撤隔离、`0` 的语义、宿主同名令牌是否被覆盖；磨砂列若带提层（`dab-part-blur-side`），overlay(z-20)/模态豁免（z-index 与 isolation 同进同退）/portal 层的次序要逐个核对（§2-F v0.4.2）；行内代码还要覆盖跨行正文、单行胶囊与 compact，保留 alpha / 描边及块级磨砂（PR #44） |
-| 版本事实（新宿主） | §C 五处（含 `pnpm-lock.yaml` 的 importer `specifier`，漏了它 release 会发得出但 npm 发不出去）+ §D 三处（跨线另开目录见 §D）+ `dshReleases` + README 兼容性段 + `npm test` 第 8 步的门禁机检会跟着红 |
+| 版本事实（新宿主） | §C 五处（含 `pnpm-lock.yaml` 的 importer `specifier`，漏了它 release 会发得出但 npm 发不出去）+ §D 三处（跨线另开目录见 §D）+ `dshReleases` + README 兼容性段 + `npm test` 第 8 步的门禁机检；用 dshmarket 解析器核对短范围与 `dsh-home-paths` 依赖 |
 | 被接管令牌的语义（`--dsw-alias-bg-base` / `-layer-*` / `--dsw-specific-*`），或新接入一个会画表面的第三方插件 | §2-V 十二条：grep 遍宿主**与已装第三方插件的产物表**找消费者、对方自带对策（glass）就排除、钉值钉在令牌上而不是 `background`、多条吸顶带合成一块（合并与否由 z 阶梯决定）、颜色跟主题只有密度钉死、磨砂能否压在它身上按 §2-F 逐个数、选择器每个名字都要 0 命中宿主才算数；**外加第 12 条**：三条豁免臂（dialog / 行菜单 / registry）各自的令牌清单逐个核，能按语义钉的不要按名字钉 |
 | 滑块 / 选择器 UI | `onInput` 与 `onChange` 两条路径都落值；`metaRev` 订阅；禁用态与越界值；双语标签 |
 | 任务状态高亮（issue #45 后续需求） | 配置 / Profile / 预设共享归一化；预览只写 CSS 变量，提交才同步 metaRev 与保存；原生前导状态点切换无需 observer；已读 / 处理通知后撤销；核对搜索行真实标签；强度 0 与卸载清十个变量；真实 alpha / 合成像素、用户壁纸与移动抽屉浮层回归 |
@@ -502,17 +508,12 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 
 ## 4. 四条测试路径：能证明什么
 
-0. **宿主产物全量比对（核对新宿主的默认做法）** —— 不装宿主也能把"这份事实还成不成立"问到底：
-   从装机目录列出全部 `@deepseek-ai/dsh-*` 包（实测 296 个），按 tag 抓 npm tarball 解包，
-   **逐文件取哈希**再比对（0.2.1-rc.3 → rc.5：5604 个产物文件里只有 30 个变过）。
-   然后只对本插件声称的那几类事实做集合差：`--dsw-*`/`--dsh-*` 令牌、`[class*="_…"]` 类名局部段、
+0. **宿主源码核对** —— 固定 tag 与 commit SHA，沿插件使用的服务 / 导出 / CSS 读到调用点，
+   然后只对本插件声称的事实做集合差：`--dsw-*`/`--dsh-*` 令牌、`[class*="_…"]` 类名局部段、
    `data-slot` 键、`z-index` 数值、`backdrop-filter`/`isolation`、`data-*` 标记。
-   能证明：哪些事实真的动了、哪些只是"出现次数变了"（次数变不算改）、以及两个 rc 是否**逐字节相同**
-   （`rc.4`/`rc.5` 就是这样判掉、直接并入 `v0-2-1` 的）。
-   顺带把本插件写到的**每个选择器字面量**在三个版本的产物全文里数一遍命中，0 命中才算掉一项。
-   *不能*证明：任何观感、遮挡、模糊 —— 那仍然是 §4.3。
-   注意哈希比的是**产物**，包名与版本号仍会变（`package.json` 里的 monorepo 内部 pin），
-   所以比对要显式跳过 `package.json`。
+   顺带把本插件使用的**每个选择器字面量**在每个被引用的 tag 源码里检查。
+   当前自动浏览器 fixture 遍历 `SUPPORTED_RELEASES` 中的 14 个受支持 tag，不访问已淘汰版本。
+   *不能*证明：完整宿主启动、视觉观感或原生桌面行为 —— 那仍然需要独立运行验证。
 
 1. **`npm test`（真实插件宿主半侧 + 模拟宿主上下文）** —— 能证明"配置真的落盘、真的读回、Profile 真的带"。
    它用一个临时 `DSH_HOME` 起真实 `lib/index.js` + 真 HTTP，不触碰本机 `~/.dsh`；
@@ -543,10 +544,12 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
    去判宿主就永远不成立；判定必须在截断**之前**做。
 
 3. **真机 `dsh web`** —— 唯一能证明"用户拖这个滑块，那块表面真的变了"。
-   ```bash
-   # 配置档 dabtest 里是 link:D:/Code/dsh-plugin/dsh-any-background，改完重启即生效
-   cd "C:/Users/12997/AppData/Roaming/in.dsh-plug.dsh-launcher/versions/<宿主版本>"
-   ./node_modules/.bin/dsh dabtest --no-open --port <空闲端口> > web.log 2>&1
+   ```powershell
+   # 将 HOST_ROOT 指向 launcher 安装根目录，并为隔离 profile 配置临时 DSH_HOME 和本地插件链接
+   $HOST_ROOT = "<launcher-root>"
+   Set-Location $HOST_ROOT
+   # 使用该隔离 profile 配置的启动命令；不要启动日常 profile
+   <isolated-profile-launch-command> --no-open --port <free-port> *> web.log
    # web.log 里那行 "dsh web: http://127.0.0.1:<port>/?token=…" 才是可访问地址（裸访问是 401）
    ```
    纪律：① 优先用临时 `DSH_HOME` 与独立 profile 链接本地插件（PR #44 在 `0.2.2-rc.5` 上已走通），
@@ -570,7 +573,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 ## 5. 红线（每一条都对应一次已发生的返工）
 
 1. 不在样式 / 逻辑代码里比较版本号；只问 adapter。
-2. 不收窄版本门禁、不 fail closed。
+2. 保持 `0.2.2-alpha.2` 至 `0.3.0` 的明确边界；预发布线显式起算，修改边界须同步宿主、npm、市场、文档与 lock。
 3. 不把 `backdrop-filter` 直接压在宿主部件上。
 4. 不发指向未设置变量的声明（宁可不发）。
 5. 不为了"看起来对"引入会改变部件状态的门控（`:has()` 撤霜那类）。

@@ -10,10 +10,8 @@
  * settings panel shows (one implementation, one state store; editing in either
  * place shows up in the other).
  *
- * NOTE: that registry is NOT a new-host feature. It is provided on 0.1.5-rc.2
- * already (verified against the release tag), so nothing here may treat "the
- * service answered" as "this is a recent DSH" — whether this tab or the
- * better-sidebar page owns the guide surface is the host adapter's call.
+ * The registry is a capability, not a version probe. The adapter decides which
+ * integration owns the guide surface.
  *
  * The dependency is optional at every level, mirroring `sidebar/tab.tsx`:
  *   · the registry is waited on with `ctx.inject`, so a host without the

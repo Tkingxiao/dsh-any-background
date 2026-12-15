@@ -29,7 +29,7 @@ export const UI_CSS = `
 .dab-shell{display:grid;grid-template-columns:158px minmax(0,1fr);gap:26px;align-items:start;padding-bottom:8px;width:100%;max-width:980px;margin:0 auto}
 .dab-nav{position:sticky;top:0;display:flex;flex-direction:column;gap:18px}
 .dab-brand{display:flex;align-items:center;gap:10px;padding:2px 6px}
-.dab-brand-tile{width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;color:var(--dsw-alias-brand-text);background:var(--dsw-alias-brand-primary);box-shadow:0 4px 14px -4px var(--dsw-alias-brand-primary)}
+.dab-brand-tile{width:30px;height:30px;flex:none;border-radius:9px;display:grid;place-items:center;color:var(--dsw-alias-label-primary-inverted,var(--dsw-alias-brand-text));background:var(--dsw-alias-brand-primary);box-shadow:0 4px 14px -4px var(--dsw-alias-brand-primary)}
 .dab-brand-name{font-size:13px;font-weight:650;letter-spacing:.01em;line-height:1.25}
 .dab-brand-tag{font-size:9px;letter-spacing:.16em;font-weight:600;color:var(--dsw-alias-label-quaternary,var(--dsw-alias-label-tertiary));text-transform:uppercase}
 .dab-nav-list{position:relative;display:flex;flex-direction:column;gap:${NAV_GAP}px}
@@ -97,7 +97,7 @@ export const UI_CSS = `
 .dab-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 5px 14px -6px rgba(0,0,0,.32)}
 .dab-btn:active:not(:disabled){transform:translateY(0) scale(.97);box-shadow:none}
 .dab-btn:disabled{opacity:.5;cursor:not-allowed}
-.dab-btn-primary{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-text);border-color:transparent}
+.dab-btn-primary{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted,var(--dsw-alias-brand-text));border-color:transparent}
 .dab-btn-danger{color:var(--dsw-alias-state-error-primary)}
 .dab-btn-danger-solid{background:var(--dsw-alias-state-error-primary);color:#fff;border-color:transparent}
 .dab-btn-danger-solid:hover:not(:disabled){background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 85%,#000)}
@@ -113,7 +113,7 @@ export const UI_CSS = `
 .dab-chip-row{display:flex;flex-wrap:wrap;gap:8px}
 .dab-chip{height:30px;padding:0 14px;border-radius:99px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary,var(--dsw-alias-label-tertiary));font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background-color .22s ease,border-color .22s ease,color .22s ease}
 .dab-chip:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
-.dab-chip.is-active{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-text);border-color:transparent}
+.dab-chip.is-active{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted,var(--dsw-alias-brand-text));border-color:transparent}
 
 /* ── sliders ─────────────────────────────────────────────────────────────── */
 .dab-slider-block{display:flex;flex-direction:column;gap:6px}
@@ -233,7 +233,7 @@ export const UI_CSS = `
 .dab-type-thumb{height:62px;border-radius:9px;overflow:hidden;position:relative}
 .dab-type-name{margin-top:9px;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
 .dab-type-desc{margin-top:2px;font-size:11px;color:var(--dsw-alias-label-tertiary);line-height:1.4}
-.dab-type-check{position:absolute;top:16px;right:16px;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-text);display:grid;place-items:center;opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s cubic-bezier(.34,1.56,.64,1)}
+.dab-type-check{position:absolute;top:16px;right:16px;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted,var(--dsw-alias-brand-text));display:grid;place-items:center;opacity:0;transform:scale(.4);transition:opacity .25s,transform .25s cubic-bezier(.34,1.56,.64,1)}
 .dab-type.is-active .dab-type-check{opacity:1;transform:none}
 .dab-thumb-mesh{background:radial-gradient(circle at 22% 30%,#f472b6,transparent 42%),radial-gradient(circle at 80% 22%,#38bdf8,transparent 46%),radial-gradient(circle at 52% 84%,#fbbf24,transparent 52%),#1e293b}
 .dab-thumb-shader{background:linear-gradient(120deg,#0ea5e9,#8b5cf6,#d946ef,#0ea5e9);background-size:300% 300%;animation:dab-flow 6s linear infinite}
@@ -323,7 +323,7 @@ export const UI_CSS = `
 .dab-overlay-hint{color:rgba(255,255,255,.62);font-size:12px}
 .dab-modal-card{animation:dab-zoom-in .3s cubic-bezier(.22,1,.36,1) both;max-width:calc(100vw - 40px);max-height:calc(100vh - 120px);overflow:auto}
 .dab-overlay .dab-btn{background:rgba(255,255,255,.94);color:#14161a;border-color:transparent}
-.dab-overlay .dab-btn-primary{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-text)}
+.dab-overlay .dab-btn-primary{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted,var(--dsw-alias-brand-text))}
 .dab-crash{display:flex;flex-direction:column;gap:10px;align-items:center;padding:28px 18px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px}
 .dab-crash-title{font-size:15px;font-weight:650}
 .dab-crash-desc{font-size:12px;color:var(--dsw-alias-label-tertiary);text-align:center;line-height:1.5}
@@ -420,11 +420,20 @@ export const UI_CSS = `
 .dab-task-highlight .dab-part-name{min-width:0;overflow-wrap:anywhere}
 .dab-task-title{margin-bottom:14px}
 
+/* The default host brand text can equal its fill. Pick ink against the actual
+ * accent (including custom themes) where supported, with inverted labels above. */
+@supports (color:contrast-color(black)){
+  .dab-brand-tile,.dab-btn-primary,.dab-chip.is-active,.dab-type-check,.dab-overlay .dab-btn-primary{color:contrast-color(var(--dsw-alias-brand-primary))}
+}
+
 /* ── responsive & motion preferences ─────────────────────────────────────── */
 @container (max-width:620px){
   .dab-shell{grid-template-columns:minmax(0,1fr);gap:14px}
   .dab-nav{position:static;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
   .dab-nav-list{flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  [data-dab-surface="settings"] .dab-nav{flex-wrap:wrap}
+  [data-dab-surface="settings"] .dab-nav-list{flex:1 1 auto;flex-wrap:wrap;gap:4px;overflow:visible}
+  [data-dab-surface="settings"] .dab-nav-item{flex:1 0 auto;justify-content:center;gap:6px;padding:0 6px}
   .dab-nav-list::-webkit-scrollbar{display:none}
   .dab-nav-ind{display:none}
   .dab-nav-item{flex:none;padding:0 10px}
@@ -442,6 +451,7 @@ export const UI_CSS = `
  * and a narrow sidebar panel end up looking the same. */
 @container (max-width:480px){
   .dab-shell{gap:10px}
+  [data-dab-surface="settings"] .dab-nav-item{height:34px;font-size:12px}
   .dab-page{gap:10px}
   .dab-head{margin:0 0 2px}
   .dab-h1{font-size:18px}
@@ -459,28 +469,27 @@ export const UI_CSS = `
   .dab-footer{padding-top:10px}
 }
 @media (prefers-reduced-motion:reduce){
-  .dab-root *,.dab-root *::before,.dab-root *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .dab-root,.dab-root *,.dab-root *::before,.dab-root *::after{animation-delay:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}
 }
 `
 
-const CSS_ID = 'dab-ui-css'
-
-/** Inject the design-system stylesheet once per document (HMR-safe). */
-export function ensureUiCss(): void {
-  if (typeof document === 'undefined') return
-  let el = document.getElementById(CSS_ID) as HTMLStyleElement | null
-  if (!el) {
-    el = document.createElement('style')
-    el.id = CSS_ID
-    // Self-claim it. Through `0.2.0-rc.2` the host's module system stamped
-    // `data-plugin` on EVERY untagged `<style>` that existed when a plugin factory
-    // materialized, so an untagged sheet injected later (this one is injected by the
-    // settings page, not by the module factory) was handed to whichever plugin ran
-    // next and deleted when that plugin errored or was disposed. `0.2.1-alpha.1`
-    // narrowed the claim to tags the factory itself added; the attribute makes the
-    // sheet safe on both.
-    el.dataset.plugin = 'dsh-any-background-ui-css'
-    document.head.appendChild(el)
+/** Settings and sidebar can be open simultaneously. Share the sheet until the
+ * last surface unmounts, including during a host plugin reload. */
+let sheet: HTMLStyleElement | undefined
+let surfaces = 0
+export function mountUiCss(): () => void {
+  if (!sheet) {
+    sheet = document.createElement('style')
+    sheet.id = 'dab-ui-css'
+    sheet.dataset.plugin = 'dsh-any-background-ui-css'
+    sheet.textContent = UI_CSS
+    document.head.appendChild(sheet)
   }
-  if (el.textContent !== UI_CSS) el.textContent = UI_CSS
+  surfaces++
+  return () => {
+    if (--surfaces === 0) {
+      sheet?.remove()
+      sheet = undefined
+    }
+  }
 }

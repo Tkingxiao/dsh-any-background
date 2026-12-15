@@ -133,9 +133,8 @@ export interface Sighting {
  *  consume the tokens by design, so they must never count as a collision. */
 const SELF = 'dsh-any-background'
 
-/** The host's own client modules tag their stylesheets the same way — measured on
- *  0.2.1-rc.3: **157 of the 172 `style[data-plugin]` sheets on a real page belong to
- *  `@deepseek-ai/…`**, and they read these tokens on purpose (fading them IS the
+/** The host's own client modules tag their stylesheets with `@deepseek-ai/…`
+ *  in DocumentStyles, and they read these tokens on purpose (fading them IS the
  *  product). Treating them as collisions would concatenate ~540 KB of host CSS per
  *  scan, warn about the host's own UI, and fill the settings card with a hundred rows.
  *  So the host namespace is excluded by prefix. The cost of that rule is asymmetric on
