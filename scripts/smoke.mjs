@@ -29,7 +29,9 @@ const RPC_PATH = '/dsh-any-background'
 const NS = 'dshAnyBackground'
 const legacy = process.argv.includes('--legacy-auth')
 const directAdmission = process.argv.includes('--admit-auth')
-const admittedPeer = legacy || directAdmission ? undefined : { id: 'webserver-admitted-peer' }
+const ownerPeer = { id: 'webserver-admitted-peer', principal: { kind: 'owner' } }
+const nonOwnerPeer = { id: 'webserver-viewer-peer', principal: { kind: 'viewer' } }
+const admittedPeer = legacy || directAdmission ? undefined : ownerPeer
 let admissionCalls = 0
 
 const warnings = []
@@ -49,7 +51,7 @@ const ctx = {
         admissionCalls++
         assert.equal(directAdmission, true, 'already admitted WebServer requests must not reauthenticate')
         const rejection = Number(req.headers['x-smoke-reject'])
-        return [401, 403, 503].includes(rejection) ? { rejection } : { peer: { id: 'direct-peer' } }
+        return [401, 403, 503].includes(rejection) ? { rejection } : { peer: ownerPeer }
       } },
     webServer: {
       register: (route) => {
@@ -108,6 +110,18 @@ try {
           assert.equal(denied.status, status, `${route}: request admission remains enforced`)
         }
       } finally { await new Promise(resolve => rejectedServer.close(resolve)) }
+    }
+  }
+  for (const routePath of [RPC_PATH, '/dsh-any-background/wallpaper/upload', '/dsh-any-background/video/upload', '/dsh-any-background/font/upload']) {
+    const route = routes.get(routePath)
+    assert.ok(route !== undefined, `${routePath}: route registered for principal check`)
+    const foreignServer = createServer((req, res) => { void route.handler(req, res, nonOwnerPeer) })
+    await new Promise(resolve => foreignServer.listen(0, '127.0.0.1', resolve))
+    try {
+      const denied = await fetch(`http://127.0.0.1:${foreignServer.address().port}${routePath}`, { method: 'POST' })
+      assert.equal(denied.status, 403, `${routePath}: authenticated non-owner must not reach a write route`)
+    } finally {
+      await new Promise(resolve => foreignServer.close(resolve))
     }
   }
   // 1. A fresh home materializes defaults, including the「标题栏」keys.
@@ -262,6 +276,53 @@ try {
   assert.equal(onDisk().rotation.items[0].file, 'wp-export-test.png', 'rotationRestore: config points at the restored file')
   const activatedRestored = await rpc('rotationSet', { index: 0 })
   assert.equal(activatedRestored.wallpaperUrl, '/dsh-any-background/wallpaper', 'rotationSet: a restored item activates')
+
+  // 5e. Named profiles capture image/video bytes outside theme-config.json,
+  //     activate them back into the live slots, and prune/restore the
+  //     content-addressed asset store for deletion and portable export.
+  const captured = await rpc('profileCapture', { type: 'image' })
+  assert.equal(captured.ok, true, 'profileCapture: active image captured')
+  assert.match(captured.asset, /^[0-9a-f]{32}\.png$/, 'profileCapture: content-addressed safe file name')
+  const assetPath = join(home, '.dsh-any-background-data', 'profile-assets', captured.asset)
+  assert.ok(existsSync(assetPath), 'profileCapture: asset file written')
+  await rpc('profileAssetsPrune', { keep: [captured.asset] })
+  assert.ok(existsSync(assetPath), 'profileAssetsPrune: referenced asset kept')
+  const cleared = await rpc('profileActivate', { kind: 'none', asset: null })
+  assert.equal(cleared.wallpaperUrl, null, 'profileActivate: empty profile clears the image slot')
+  const activatedProfile = await rpc('profileActivate', { kind: 'image', asset: captured.asset })
+  assert.equal(activatedProfile.ok, true, 'profileActivate: image restored from profile asset')
+  assert.match(activatedProfile.wallpaperKey, /^[0-9a-f]{16}$/, 'profileActivate: restored image has a content key')
+  await rpc('profileAssetsPrune', { keep: [] })
+  assert.equal(existsSync(assetPath), false, 'profileAssetsPrune: unreferenced asset removed')
+  const restoredAsset = await rpc('profileAssetsRestore', { assets: { [captured.asset]: PNG_1PX } })
+  assert.equal(restoredAsset.ok, true, 'profileAssetsRestore: exported asset restored')
+  assert.ok(existsSync(assetPath), 'profileAssetsRestore: file recreated')
+  await rpc('writeConfig', { config: { profiles: [{
+    id: 'wallpaper-profile',
+    name: 'Wallpaper',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    config: {},
+    background: {
+      type: 'image',
+      mode: 'fill',
+      generatedBg: null,
+      videoMime: null,
+      bgState: { zoom: 1.4, x: 0.3, y: 0.7, iw: 1, ih: 1 },
+      videoBgState: { zoom: 1, x: 0, y: 0, iw: 0, ih: 0 },
+      asset: captured.asset,
+    },
+  }] } })
+  assert.deepEqual(onDisk().profiles[0].background, {
+    type: 'image',
+    mode: 'fill',
+    generatedBg: null,
+    videoMime: null,
+    bgState: { zoom: 1.4, x: 0.3, y: 0.7, iw: 1, ih: 1 },
+    videoBgState: { zoom: 1, x: 0, y: 0, iw: 0, ih: 0 },
+    asset: captured.asset,
+  }, 'writeConfig: profile background metadata and asset reference round-trip')
+  await rpc('writeConfig', { config: { profiles: [{ id: 'bad-asset', config: {}, background: { type: 'image', asset: '../wallpaper.png' } }] } })
+  assert.equal(onDisk().profiles[0].background.asset, null, 'writeConfig: traversal-shaped profile asset reference is dropped')
 
   // And the name fence: a traversal-shaped name is refused at the handler
   // (the outer envelope is still ok:true — the refusal rides in value.ok).

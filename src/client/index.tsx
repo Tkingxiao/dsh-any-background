@@ -6,10 +6,10 @@
  * lifting lives in the sibling modules (state/rpc/wallpaper/utils/components).
  */
 import { defineStore } from './runtime'
-import type { Ctx, RpcResultLike, BoundActions, ThemeSectionProps, PartOpacities, PartBlurs, PartStrokes, BackgroundType, GeneratedBgParams, ProfileAppearance, ProfileEntry, RotationItem, ScheduleConfig, SchemeOverride, UploadOutcome, StoreInstance } from './types'
+import type { Ctx, RpcResultLike, BoundActions, ThemeSectionProps, PartOpacities, PartBlurs, PartStrokes, BackgroundType, GeneratedBgParams, ProfileAppearance, ProfileBackground, ProfileEntry, RotationItem, ScheduleConfig, SchemeOverride, UploadOutcome, StoreInstance } from './types'
 import { NS, zh, en } from './i18n'
 import { cfg, rHasColor, rColor, rWp, rWpImage, rWpVideo, rBgState, rVideoBgState, setWpUrl, setWpImageUrl, setWpVideoUrl, setWpVideoSnapshot, adoptBgStateFor, seedBgStateFor, adoptConfig, DEFAULT_CONFIG, setBgDark, rBgDark, rProfiles, rRotation, rUrlRefresh, rSchedule, rScheme, rColorScheme, rSchemeOverride, currentAppearance, applyAppearance } from './state'
-import { RPC_CHANNEL, VIDEO_SERVE_URL, FONT_SERVE_URL, fontServeUrl, initRpc, saveConfig, flushSave, loadPersisted, persistWallpaper, persistVideo, persistConfig, uploadVideo, uploadFont, removeFont as rpcRemoveFont, rotationAdd, rotationRemove, rotationActivate, rotationRestore, rotationFileUrl, setVideoFromUrl as rpcSetVideoFromUrl, setWallpaperFromUrl } from './rpc'
+import { RPC_CHANNEL, VIDEO_SERVE_URL, FONT_SERVE_URL, fontServeUrl, initRpc, saveConfig, flushSave, loadPersisted, persistWallpaper, persistVideo, persistConfig, uploadVideo, uploadFont, removeFont as rpcRemoveFont, rotationAdd, rotationRemove, rotationActivate, rotationRestore, rotationFileUrl, setVideoFromUrl as rpcSetVideoFromUrl, setWallpaperFromUrl, captureProfileBackground, activateProfileBackground, pruneProfileAssets, restoreProfileAssets, profileAssetUrl } from './rpc'
 import type { RotationPoolEntry } from './rpc'
 import { applyWp, teardownWp, applySettingsOverrides, applyPanelOverrides, applyStrokes, applyFontFace, watchParts, watchThemeResets, regenerateGeneratedBg, setBackgroundType, updateGeneratedBg, applyThemeColor, onGeneratedSnapshot, watchWallpaperDragQuality, clearThemeTokens, onVerdictApplied, onColorAdopted, LABEL_TOKENS } from './wallpaper'
 import { mountStaticStyles } from './host-compat/styles'
@@ -258,15 +258,66 @@ export function apply(ctx: Ctx): void {
     applyWp()
   }
 
-  const applyProfileById = (id: string): boolean => {
+  const captureCurrentBackground = async (): Promise<ProfileBackground | null> => {
+    const captured = await captureProfileBackground(cfg.backgroundType)
+    if (!captured.ok) return null
+    return {
+      type: cfg.backgroundType,
+      mode: cfg.bgMode,
+      generatedBg: cfg.generatedBg === null ? null : { ...cfg.generatedBg },
+      videoMime: captured.videoMime ?? cfg.videoMime,
+      bgState: { ...cfg.bgState },
+      videoBgState: { ...cfg.videoBgState },
+      asset: captured.asset ?? null,
+    }
+  }
+
+  const applyProfileBackground = async (background: ProfileBackground): Promise<boolean> => {
+    if (background.type === 'image') {
+      const restored = await activateProfileBackground('image', background.asset)
+      if (!restored.ok) return false
+      setBgDark(null)
+      setWpImageUrl(restored.wallpaperUrl ?? null)
+      setBackgroundType('image')
+      cfg.bgMode = background.mode
+      adoptBgStateFor(restored.wallpaperKey ?? null)
+      cfg.bgState = { ...background.bgState }
+    } else if (background.type === 'video') {
+      const restored = await activateProfileBackground('video', background.asset)
+      if (!restored.ok) return false
+      setBgDark(null)
+      cfg.videoMime = restored.videoMime ?? background.videoMime
+      cfg.videoBgState = { ...background.videoBgState }
+      cfg.bgMode = background.mode
+      setWpVideoUrl(restored.videoUrl ?? null, cfg.videoMime)
+      setBackgroundType('video')
+      captureAndApplyVideo(rWpVideo())
+    } else {
+      cfg.bgMode = background.mode
+      if (background.generatedBg !== null) updateGeneratedBg({ ...background.generatedBg })
+      else setBackgroundType(background.type)
+    }
+    syncBg()
+    return true
+  }
+
+  const applyProfileNow = async (id: string): Promise<boolean> => {
     const entry = rProfiles().find(p => p.id === id)
     if (entry === undefined) return false
+    if (entry.background !== undefined && !(await applyProfileBackground(entry.background))) return false
     applyAppearanceLive(entry.config)
     cfg.activeProfile = id
     applyWp()
     persistConfig()
     syncMetaNow()
+    syncBg()
     return true
+  }
+  let profileApplyQueue: Promise<boolean> = Promise.resolve(true)
+  const applyProfileById = (id: string): Promise<boolean> => {
+    const next = profileApplyQueue.then(() => applyProfileNow(id), () => applyProfileNow(id))
+    profileApplyQueue = next.catch(() => false)
+    return next
   }
 
   // ── Wallpaper rotation ───────────────────────────────────────────────────────
@@ -415,7 +466,7 @@ export function apply(ctx: Ctx): void {
       : isNightNow(sc)
     const want = night ? sc.nightProfile : sc.dayProfile
     if (!want || want === cfg.activeProfile) return
-    applyProfileById(want)
+    void applyProfileById(want)
   }
 
   // 4. Wallpaper.
@@ -850,13 +901,36 @@ export function apply(ctx: Ctx): void {
           }
           if (pool.length === 0) pool = undefined
         }
+        const profileAssets: Record<string, string> = {}
+        const assetNames = new Set(rProfiles().flatMap(p => p.background?.asset ? [p.background.asset] : []))
+        for (const name of assetNames) {
+          try {
+            const blob = await fetch(profileAssetUrl(name)).then(r => {
+              if (!r.ok) throw new Error(`http ${r.status}`)
+              return r.blob()
+            })
+            profileAssets[name] = await blobToDataUrl(blob)
+          } catch {
+            console.warn(`dsh-any-background: export skipped a profile background (${name})`)
+          }
+        }
+        const exportConfig = {
+          ...cfg,
+          profiles: rProfiles().map(profile => {
+            const asset = profile.background?.asset
+            if (asset === null || asset === undefined || profileAssets[asset] !== undefined) return profile
+            const { background: _missing, ...withoutBackground } = profile
+            return withoutBackground
+          }),
+        }
         const payload = {
-          version: 3,
+          version: 4,
           exportedAt: new Date().toISOString(),
-          config: cfg,
+          config: exportConfig,
           wallpaper: wallpaperPayload,
           video: videoPayload,
           pool,
+          profileAssets,
         }
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
         const url = URL.createObjectURL(blob)
@@ -877,9 +951,16 @@ export function apply(ctx: Ctx): void {
         try {
           const data: unknown = JSON.parse(await file.text())
           if (!data || typeof data !== 'object') return false
-          const d = data as { version?: number; config?: unknown; wallpaper?: unknown; video?: unknown; pool?: unknown }
+          const d = data as { version?: number; config?: unknown; wallpaper?: unknown; video?: unknown; pool?: unknown; profileAssets?: unknown }
           if (typeof d.config !== 'object' || d.config === null) return false
           adoptConfig(d.config)
+          if (d.profileAssets !== null && typeof d.profileAssets === 'object' && !Array.isArray(d.profileAssets)) {
+            const restored = await restoreProfileAssets(d.profileAssets as Record<string, string>)
+            if (!restored.ok) {
+              console.warn('dsh-any-background: profile background restore failed', restored.error)
+              return false
+            }
+          }
           if (cfg.backgroundType === 'video') {
             const video = typeof d.video === 'string' && /^data:video\//.test(d.video) ? d.video : null
             if (video !== null) {
@@ -948,6 +1029,7 @@ export function apply(ctx: Ctx): void {
             cfg.rotation = { ...cfg.rotation, items: [], current: 0 }
           }
           persistConfig()
+          void pruneProfileAssets(rProfiles().flatMap(p => p.background?.asset ? [p.background.asset] : []))
           // The imported file carries profiles / rotation / schedule / scheme
           // too: push them into the meta store or the panels keep rendering the
           // previous lists until the next reload.
@@ -967,20 +1049,23 @@ export function apply(ctx: Ctx): void {
         }
       },
       // Save the current appearance as a named profile (oldest dropped at 20).
-      saveProfile: (name: string): boolean => {
+      saveProfile: async (name: string): Promise<boolean> => {
         const trimmed = name.trim()
         if (!trimmed) return false
+        const background = await captureCurrentBackground()
+        if (background === null) return false
         const profiles = [...rProfiles()]
         if (profiles.length >= 20) profiles.shift()
         const id = `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
-        profiles.push({ id, name: trimmed.slice(0, 60), createdAt: new Date().toISOString(), config: currentAppearance() })
+        profiles.push({ id, name: trimmed.slice(0, 60), createdAt: new Date().toISOString(), config: currentAppearance(), background })
         cfg.profiles = profiles
         cfg.activeProfile = id
         persistConfig()
         syncMetaNow()
+        void pruneProfileAssets(profiles.flatMap(p => p.background?.asset ? [p.background.asset] : []))
         return true
       },
-      applyProfile: (id: string): boolean => applyProfileById(id),
+      applyProfile: (id: string): Promise<boolean> => applyProfileById(id),
       renameProfile: (id: string, name: string): boolean => {
         const trimmed = name.trim()
         if (!trimmed) return false
@@ -1001,6 +1086,7 @@ export function apply(ctx: Ctx): void {
         profiles.push({ ...src, id: nid, name: `${src.name} (2)`.slice(0, 60), createdAt: new Date().toISOString() })
         cfg.profiles = profiles
         persistConfig()
+        void pruneProfileAssets(profiles.flatMap(p => p.background?.asset ? [p.background.asset] : []))
         syncMetaNow()
         return true
       },
@@ -1019,6 +1105,7 @@ export function apply(ctx: Ctx): void {
           }
         }
         persistConfig()
+        void pruneProfileAssets(cfg.profiles.flatMap(p => p.background?.asset ? [p.background.asset] : []))
         syncMetaNow()
         return true
       },

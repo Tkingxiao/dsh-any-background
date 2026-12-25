@@ -44,20 +44,20 @@ export function ProfilePage({ p, notify }: { p: ThemeSectionProps; notify: (msg:
     }
   }
 
-  const onSave = (): void => {
+  const onSave = async (): Promise<void> => {
     const name = nameVal.trim()
     if (!name) return
-    if (saveProfile(name)) {
+    if (await saveProfile(name)) {
       notify(t('profileSaved'), true)
       setNameVal('')
       setNameOpen(false)
     } else {
-      notify(t('profileNameRequired'), false)
+      notify(t('profileSaveFailed'), false)
     }
   }
 
-  const onApply = (entry: ProfileEntry): void => {
-    if (applyProfile(entry.id)) notify(t('profileApplied'), true)
+  const onApply = async (entry: ProfileEntry): Promise<void> => {
+    if (await applyProfile(entry.id)) notify(t('profileApplied'), true)
   }
 
   const onDelete = (entry: ProfileEntry): void => {

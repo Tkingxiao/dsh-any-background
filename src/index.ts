@@ -32,6 +32,7 @@ const WALLPAPER_FILE = 'wallpaper.jpg'
 // Rotation pool: each candidate wallpaper lives here as its own file; the
 // config index stores { file, thumb } entries pointing into this directory.
 const ROTATION_DIR = 'rotation'
+const PROFILE_ASSETS_DIR = 'profile-assets'
 const VIDEO_ROUTE = '/dsh-any-background/video'
 const UPLOAD_ROUTE = '/dsh-any-background/video/upload'
 const WALLPAPER_ROUTE = '/dsh-any-background/wallpaper'
@@ -40,6 +41,7 @@ const FONT_ROUTE = '/dsh-any-background/font'
 const FONT_UPLOAD_ROUTE = '/dsh-any-background/font/upload'
 /** Serves one rotation-pool image by name (the export path fetches these). */
 const ROTATION_FILE_ROUTE = '/dsh-any-background/rotation/file'
+const PROFILE_ASSET_ROUTE = '/dsh-any-background/profile-asset'
 const UPLOAD_TMP = 'wallpaper.upload.tmp'
 const VIDEO_UPLOAD_TMP = 'video.upload.tmp'
 const FONT_UPLOAD_TMP = 'font.upload.tmp'
@@ -151,7 +153,22 @@ interface ProfileAppearance {
   headerOpacity: number
   headerBarOpacity: number
 }
-interface ProfileEntry { id: string; name: string; createdAt: string; config: ProfileAppearance }
+interface ProfileBackground {
+  type: BackgroundType
+  mode: BgMode
+  generatedBg: GeneratedBgParams | null
+  videoMime: string | null
+  bgState: BgState
+  videoBgState: BgState
+  asset: string | null
+}
+interface ProfileEntry {
+  id: string
+  name: string
+  createdAt: string
+  config: ProfileAppearance
+  background?: ProfileBackground
+}
 interface RotationItem { file: string; thumb: string }
 interface RotationConfig {
   enabled: boolean
@@ -310,6 +327,7 @@ const configPath = (): string => dshHomePath(DATA_DIR, CONFIG_FILE)
 const wallpaperPath = (): string => dshHomePath(DATA_DIR, WALLPAPER_FILE)
 const videoPathFor = (mime: string | null): string => dshHomePath(DATA_DIR, videoFileName(mime))
 const fontPathFor = (mime: string | null): string => dshHomePath(DATA_DIR, fontFileName(mime))
+const profileAssetsDir = (): string => dshHomePath(DATA_DIR, PROFILE_ASSETS_DIR)
 
 const exists = async (p: string): Promise<boolean> => { try { await access(p); return true } catch { return false } }
 
@@ -567,6 +585,28 @@ const MAX_PROFILES = 20
 const MAX_ROTATION_ITEMS = 30
 const MAX_THUMB_BYTES = 64 * 1024
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const PROFILE_ASSET_RE = /^[0-9a-f]{32}\.(jpg|jpeg|png|gif|webp|mp4|webm|ogv|mov|mkv)$/
+
+function normalizeProfileBackground(raw: unknown): ProfileBackground | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const b = raw as Partial<ProfileBackground>
+  if (!['image', 'video', 'mesh', 'shader', 'pattern'].includes(b.type as string)) return undefined
+  const type = b.type as BackgroundType
+  const generated = b.generatedBg !== null && typeof b.generatedBg === 'object'
+    ? normalizeGeneratedBg(b.generatedBg as GeneratedBgParams)
+    : null
+  return {
+    type,
+    mode: (['fit', 'fill', 'stretch', 'tile', 'center'] as BgMode[]).includes(b.mode as BgMode)
+      ? b.mode as BgMode
+      : DEFAULT_CONFIG.bgMode,
+    generatedBg: generated?.type === type ? generated : null,
+    videoMime: typeof b.videoMime === 'string' ? b.videoMime : null,
+    bgState: normalizeBgState((b.bgState ?? {}) as Partial<BgState>),
+    videoBgState: normalizeBgState((b.videoBgState ?? {}) as Partial<BgState>),
+    asset: typeof b.asset === 'string' && PROFILE_ASSET_RE.test(b.asset) ? b.asset : null,
+  }
+}
 
 /** Coerce an unknown value into a ProfileAppearance (appearance subset only). */
 function normalizeProfileAppearance(raw: unknown): ProfileAppearance {
@@ -610,11 +650,13 @@ function normalizeProfiles(raw: unknown): ProfileEntry[] {
     const p = (item ?? {}) as Partial<ProfileEntry>
     if (typeof p.id !== 'string' || p.id.length === 0 || p.id.length > 64) continue
     if (out.some(e => e.id === p.id)) continue
+    const background = normalizeProfileBackground(p.background)
     out.push({
       id: p.id,
       name: typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 60) : 'Profile',
       createdAt: typeof p.createdAt === 'string' ? p.createdAt : '',
       config: normalizeProfileAppearance(p.config),
+      ...(background === undefined ? {} : { background }),
     })
   }
   return out
@@ -882,6 +924,197 @@ function sniffImageMime(buf: Buffer): string {
   if (buf.length >= 6 && buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) return 'image/gif'
   if (buf.length >= 12 && buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 && buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50) return 'image/webp'
   return 'image/jpeg'
+}
+
+function videoExtForMime(mime: string | null): string | null {
+  switch (mime) {
+    case 'video/mp4': return 'mp4'
+    case 'video/webm': return 'webm'
+    case 'video/ogg': return 'ogv'
+    case 'video/quicktime': return 'mov'
+    case 'video/x-matroska': return 'mkv'
+    default: return null
+  }
+}
+
+function profileAssetMime(name: string): string | null {
+  const ext = name.split('.').pop()?.toLowerCase() ?? ''
+  switch (ext) {
+    case 'jpg':
+    case 'jpeg': return 'image/jpeg'
+    case 'png': return 'image/png'
+    case 'gif': return 'image/gif'
+    case 'webp': return 'image/webp'
+    case 'mp4': return 'video/mp4'
+    case 'webm': return 'video/webm'
+    case 'ogv': return 'video/ogg'
+    case 'mov': return 'video/quicktime'
+    case 'mkv': return 'video/x-matroska'
+    default: return null
+  }
+}
+
+async function ensureProfileAssetsDir(): Promise<void> {
+  await mkdir(profileAssetsDir(), { recursive: true })
+}
+
+async function hashFile(path: string): Promise<string> {
+  const hash = createHash('sha256')
+  await new Promise<void>((resolve, reject) => {
+    const stream = createReadStream(path)
+    stream.on('data', chunk => hash.update(chunk))
+    stream.on('error', reject)
+    stream.on('end', () => resolve())
+  })
+  return hash.digest('hex').slice(0, 32)
+}
+
+/** Copy one active media file into the content-addressed profile asset store.
+ *  Identical wallpapers share one file even when several profiles reference it. */
+async function saveProfileAsset(source: string, ext: string): Promise<string> {
+  await ensureProfileAssetsDir()
+  const file = `${await hashFile(source)}.${ext}`
+  const target = dshHomePath(DATA_DIR, PROFILE_ASSETS_DIR, file)
+  if (await exists(target)) return file
+  const tmp = `${target}.${randomUUID()}.tmp`
+  try {
+    await copyFile(source, tmp)
+    try {
+      await rename(tmp, target)
+    } catch (e) {
+      if (!(await exists(target))) throw e
+      await rm(tmp, { force: true })
+    }
+    return file
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => undefined)
+    throw e
+  }
+}
+
+async function handleProfileCapture(payload: unknown): Promise<{ ok: boolean; asset?: string | null; videoMime?: string | null; error?: string }> {
+  const type = (payload as { type?: unknown } | null)?.type
+  if (!['image', 'video', 'mesh', 'shader', 'pattern'].includes(type as string)) return { ok: false, error: 'invalid background type' }
+  if (type !== 'image' && type !== 'video') return { ok: true, asset: null, videoMime: null }
+  try {
+    if (type === 'image') {
+      const st = await stat(wallpaperPath()).catch(() => null)
+      if (st === null || st.size === 0) return { ok: true, asset: null, videoMime: null }
+      const head = await readHead(wallpaperPath(), 16)
+      if (head === null) return { ok: false, error: 'wallpaper unreadable' }
+      return { ok: true, asset: await saveProfileAsset(wallpaperPath(), imageExtFor(sniffImageMime(head))), videoMime: null }
+    }
+    const video = await findVideoFile()
+    if (video === null) return { ok: true, asset: null, videoMime: null }
+    const mime = video.mime ?? profileAssetMime(video.path)
+    const ext = videoExtForMime(mime)
+    if (ext === null) return { ok: false, error: 'unknown video MIME' }
+    return { ok: true, asset: await saveProfileAsset(video.path, ext), videoMime: mime }
+  } catch (e) {
+    console.error('dsh-any-background: failed to capture a profile background', e)
+    return { ok: false, error: 'capture failed' }
+  }
+}
+
+async function removeVideoSlot(): Promise<void> {
+  await Promise.all(VIDEO_CANDIDATES.map(name => rm(dshHomePath(DATA_DIR, name), { force: true }).catch(() => undefined)))
+}
+
+/** Restore one profile's background into the active slots. */
+async function handleProfileActivate(payload: unknown): Promise<{
+  ok: boolean
+  wallpaperUrl?: string | null
+  wallpaperKey?: string | null
+  videoUrl?: string | null
+  videoMime?: string | null
+  error?: string
+}> {
+  const p = (payload ?? {}) as { kind?: unknown; asset?: unknown }
+  const kind = p.kind
+  if (kind !== 'image' && kind !== 'video' && kind !== 'none') return { ok: false, error: 'invalid background kind' }
+  const asset = typeof p.asset === 'string' && PROFILE_ASSET_RE.test(p.asset) ? p.asset : null
+  if (p.asset !== null && p.asset !== undefined && asset === null) return { ok: false, error: 'invalid asset name' }
+  await ensureDir()
+  try {
+    if (kind === 'none') {
+      await rm(wallpaperPath(), { force: true })
+      await removeVideoSlot()
+      return { ok: true, wallpaperUrl: null, wallpaperKey: null, videoUrl: null, videoMime: null }
+    }
+    if (asset === null) {
+      if (kind === 'image') await rm(wallpaperPath(), { force: true })
+      else await removeVideoSlot()
+    } else {
+      const source = dshHomePath(DATA_DIR, PROFILE_ASSETS_DIR, asset)
+      if (!(await exists(source))) return { ok: false, error: 'profile asset missing' }
+      const mime = profileAssetMime(asset)
+      if (kind === 'image') {
+        if (mime === null || !mime.startsWith('image/')) return { ok: false, error: 'asset is not an image' }
+        await copyFile(source, wallpaperPath())
+      } else {
+        const ext = videoExtForMime(mime)
+        if (mime === null || ext === null || !mime.startsWith('video/')) return { ok: false, error: 'asset is not a video' }
+        const target = videoPathFor(mime)
+        await rm(target, { force: true })
+        await copyFile(source, target)
+        await Promise.all(VIDEO_CANDIDATES
+          .filter(name => name !== videoFileName(mime))
+          .map(name => rm(dshHomePath(DATA_DIR, name), { force: true }).catch(() => undefined)))
+      }
+    }
+    return {
+      ok: true,
+      wallpaperUrl: await wallpaperServeUrl(),
+      wallpaperKey: await activeWallpaperKey(),
+      videoUrl: kind === 'video' ? await videoUrl() : null,
+      videoMime: kind === 'video' ? profileAssetMime(asset ?? '') : null,
+    }
+  } catch (e) {
+    console.error('dsh-any-background: failed to activate a profile background', e)
+    return { ok: false, error: 'activate failed' }
+  }
+}
+
+async function handleProfileAssetsPrune(payload: unknown): Promise<{ ok: boolean }> {
+  const raw = (payload as { keep?: unknown } | null)?.keep
+  const keep = new Set(Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string' && PROFILE_ASSET_RE.test(name)) : [])
+  try {
+    const names = await readdir(profileAssetsDir()).catch(() => [])
+    await Promise.all(names
+      .filter(name => PROFILE_ASSET_RE.test(name) && !keep.has(name))
+      .map(name => rm(dshHomePath(DATA_DIR, PROFILE_ASSETS_DIR, name), { force: true }).catch(() => undefined)))
+  } catch (e) {
+    console.warn('dsh-any-background: profile asset cleanup failed', e)
+  }
+  return { ok: true }
+}
+
+async function handleProfileAssetsRestore(payload: unknown): Promise<{ ok: boolean; restored?: number; error?: string }> {
+  const raw = (payload as { assets?: unknown } | null)?.assets
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'invalid profile assets' }
+  const entries = Object.entries(raw as Record<string, unknown>).slice(0, 64)
+  let restored = 0
+  await ensureProfileAssetsDir()
+  for (const [name, value] of entries) {
+    if (!PROFILE_ASSET_RE.test(name) || typeof value !== 'string') return { ok: false, error: 'invalid profile asset' }
+    const match = /^data:(image|video)\/[a-zA-Z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/.exec(value)
+    if (match === null || profileAssetMime(name)?.startsWith(`${match[1]}/`) !== true) return { ok: false, error: 'invalid profile asset data' }
+    const buf = Buffer.from(match[2]!, 'base64')
+    if (buf.length === 0) return { ok: false, error: 'empty profile asset' }
+    const digest = createHash('sha256').update(buf).digest('hex').slice(0, 32)
+    if (name.split('.')[0] !== digest) return { ok: false, error: 'profile asset content does not match its name' }
+    const target = dshHomePath(DATA_DIR, PROFILE_ASSETS_DIR, name)
+    if (await exists(target)) { restored++; continue }
+    const tmp = `${target}.${randomUUID()}.tmp`
+    try {
+      await writeFile(tmp, buf)
+      await rename(tmp, target)
+      restored++
+    } finally {
+      await rm(tmp, { force: true }).catch(() => undefined)
+    }
+  }
+  return { ok: true, restored }
 }
 
 /** True when the leading bytes are a container the serve route knows how to
@@ -1541,6 +1774,44 @@ async function serveRotationFile(req: any, res: any): Promise<void> {
   }
 }
 
+/** Serve a captured profile asset for portable theme export. Names are
+ *  content-addressed and fenced to the same bare-file shape as stored config. */
+async function serveProfileAsset(req: any, res: any): Promise<void> {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405)
+    res.end()
+    return
+  }
+  let name: string | null = null
+  try {
+    const raw = new URL(req.url ?? '/', 'http://localhost').searchParams.get('f')
+    name = typeof raw === 'string' && PROFILE_ASSET_RE.test(raw) ? raw : null
+  } catch {
+    name = null
+  }
+  if (name === null) {
+    res.writeHead(400)
+    res.end('invalid file name')
+    return
+  }
+  const mime = profileAssetMime(name)
+  if (mime === null) {
+    res.writeHead(400)
+    res.end('invalid media type')
+    return
+  }
+  try {
+    const path = dshHomePath(DATA_DIR, PROFILE_ASSETS_DIR, name)
+    const st = await stat(path)
+    res.writeHead(200, { 'Content-Type': mime, 'Content-Length': st.size, 'Cache-Control': 'private, max-age=31536000, immutable' })
+    if (req.method === 'HEAD') { res.end(); return }
+    createReadStream(path).pipe(res)
+  } catch {
+    res.writeHead(404)
+    res.end('no such profile asset')
+  }
+}
+
 /** Stream the stored custom font: sniffed MIME, no caching (uploads replace
  *  the file in place). Fonts need no Range support — the browser fetches once. */
 async function serveFont(req: any, res: any): Promise<void> {
@@ -1767,6 +2038,14 @@ async function handleRpcMethod(
         return { ok: true, value: await handleRotationSet(payload) }
       case 'rotationRestore':
         return { ok: true, value: await handleRotationRestore(payload) }
+      case 'profileCapture':
+        return { ok: true, value: await handleProfileCapture(payload) }
+      case 'profileActivate':
+        return { ok: true, value: await handleProfileActivate(payload) }
+      case 'profileAssetsPrune':
+        return { ok: true, value: await handleProfileAssetsPrune(payload) }
+      case 'profileAssetsRestore':
+        return { ok: true, value: await handleProfileAssetsRestore(payload) }
       case 'removeFont':
         return { ok: true, value: await removeFontFile() }
       default:
@@ -1851,12 +2130,19 @@ export function apply(ctx: any): void {
   // service's own context), mirroring the working `/api` route. Modern hosts
   // authenticate in WebServer and pass the admitted peer to the handler.
   ctx.inject(['connection', 'webServer'], (webCtx: any) => {
+    const nonOwnerRejection = (peer: unknown): number | undefined => {
+      if (peer === null || typeof peer !== 'object') return undefined
+      const principal = (peer as { principal?: unknown }).principal
+      if (principal === null || typeof principal !== 'object') return undefined
+      return (principal as { kind?: unknown }).kind === 'owner' ? undefined : 403
+    }
     const requestRejection = (req: any, peer: unknown): number | undefined => {
-      if (peer !== undefined) return undefined
+      if (peer !== undefined) return nonOwnerRejection(peer)
       if (typeof webCtx.connection.requestRejection === 'function') return webCtx.connection.requestRejection(req)
       if (typeof webCtx.connection.admit === 'function') {
         const admission = webCtx.connection.admit(req)
-        return 'rejection' in admission ? admission.rejection : undefined
+        if ('rejection' in admission) return admission.rejection
+        return nonOwnerRejection(admission.peer)
       }
       // Custom compositions without either capability still use route auth.
       return undefined
@@ -1967,6 +2253,10 @@ export function apply(ctx: any): void {
     webCtx.effect(
       () => webCtx.webServer.register({ kind: 'prefix', path: ROTATION_FILE_ROUTE, auth: 'anonymous', handler: serveRotationFile }),
       'dsh-any-background: rotation file route',
+    )
+    webCtx.effect(
+      () => webCtx.webServer.register({ kind: 'prefix', path: PROFILE_ASSET_ROUTE, auth: 'anonymous', handler: serveProfileAsset }),
+      'dsh-any-background: profile asset route',
     )
     webCtx.effect(
       () => webCtx.webServer.register({ kind: 'prefix', path: FONT_ROUTE, auth: 'anonymous', handler: serveFont }),

@@ -405,7 +405,8 @@ release 标题与提交主题一致；issue 回复要带根因 + 验证数字 + 
 `adoptBgStateFor(key)` 在换图时恢复。四条必须一起看的边界：① 升级迁移只能用**未轮换**的那次
 boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上一张图，seed 会张冠李戴）；
 ② 键是内容不是位置，A→B→A 必须命中同一键；③ 状态是展示状态，**不进 `ProfileAppearance`**
-（换档案不该改构图），但必须走完 §2-A 的宿主半与客户端两处白名单和 `smoke.mjs` 断言；
+（那只是颜色/表面参数），v0.5.6 起由独立的 `ProfileEntry.background` 保存；它仍须走完 §2-A
+的宿主半与客户端两处白名单和 `smoke.mjs` 断言；
 ④ **还有第五条换图路径**：`importTheme` 换的是整个配置 + 壁纸字节，却没有任何返回带着新图的键
 （`persistWallpaper` 是 fire-and-forget）。它调 `adoptConfig()` 换掉 `bgStates` 之后，内存里绑着的
 仍是**导入前那张图**的键，此时编辑器提交会把新图的构图记到旧图名下——旧图切回来就是错的构图。
@@ -413,6 +414,13 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 构图被丢掉），下一次宿主 `read` / 换图再重新绑定。审计这类改动时把 `setWpImageUrl` /
 `adoptConfig` 的调用点全数数一遍，"四条返回都带键"不等于"所有换图路径都知道键"
 （`state-check.mjs` 的 `a config swap unbinds the stale key` 就是这条）。
+
+**实例（v0.5.6，issue #49）**：命名 Profile 过去只保存 `ProfileAppearance`，切换配置不会切换壁纸。
+图片/视频字节不能塞进 `theme-config.json` 或每次配置写盘重复携带；修法是按内容 SHA-256 复制到
+`profile-assets/`，Profile 只存安全文件名、类型、构图和生成背景参数。检查路径：保存时从活动槽捕获并
+保留内容名；切换时由宿主把资产复制回活动槽；删除/覆盖后按仍被 Profile 引用的文件名清理；主题导出
+嵌入唯一资产并随 v4 导入恢复；旧 Profile 没有 `background` 时仍只恢复外观，不得突然清掉当前壁纸。
+`scripts/smoke.mjs` 覆盖捕获、清空/恢复、清理、导入恢复、元数据往返和路径穿越负例。
 
 ### V. 跨插件令牌所有权 —— 别的插件的表面也吃我们接管的令牌
 
@@ -500,6 +508,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
 | 新增运行时文件 | `package.json` 的 `files` + `exports`（§0） |
 | `lib/` | 一定要 `npm run bundle`，产物和源码同批提交 |
 | 壁纸层或宿主根背景 | §2-M issue #46：早/晚注入的 `#root!important`、图片/视频/生成背景像素、空槽与卸载恢复都要检查；清理规则由实际壁纸层存在与否控制 |
+| 命名 Profile 的背景 | §2-U issue #49：资产按内容寻址且不写进 config；捕获→切换→删除清理→导出/导入全链路；旧 Profile 无背景字段时保持当前壁纸；图片、视频、生成背景三类都要过 |
 | `THIRD_PARTY_PINS` 新增一行 / 改 `mode` | §2-V 十三条：先 grep 宿主与第三方产物找令牌消费者、选择器名 0 命中；`reviewed` 行不得渲染成「已钉住」；所有臂仍写进同一张 `-third-party` 表，开关一撤到底；诊断行复制入口要在设置卡片上可用 |
 | `LiveSlider` 或任何滑块 UI | 数字框与 range 用 imperative 双向同步（不进 React 渲染路径）；空值不提交、越界收敛、`onBlur` 回填；新增 timer 要有 teardown（§2-O） |
 | 设置卡片 hover 高亮（issue #33 ②） | 目标节点只能来自本插件规则里已有的 `data-*` 标记 / 运行时标签，或 `partHighlightElements()` 返回的**同一批**三列节点，不许猜哈希类名；只画 `fixed` + `pointer-events:none` 的描边层，不写宿主节点、不碰第三方 z-index（§2-G / §2-T）；`showHighlight` 返回 0 要在卡片上说"当前页面没有该区域"，别画猜测的框（有些表面要打开对话才出现）；位置更新用捕获阶段 `scroll` + `resize`，不挂 rAF（§2-H）；离开设置页必须 `hideHighlight()`（§2-O）。**配色复用 `rScheme()`（强制方向 > 主题色明度 > 壁纸亮度判定）并取反色**：`--dsw-alias-brand-primary` 取自壁纸，换主题色就和背景同色；固定强调色（琥珀）遇到同色壁纸照样撞，且用户嫌难看。所以暗界面铺白色半透明板、亮界面铺黑色半透明板，标签同步反色，全程纯中性黑白。`showHighlight(..., tone)` 的 tone 由 `InterfacePage` 每次悬停传 `rScheme()`，纯 DOM 模块不引业务依赖。**2.4s `ease-in-out` 无限缓慢呼吸**（只动填充伪元素的 opacity 22% ↔ 100%，不是一次性闪现），虚线和标签保持静止；`prefers-reduced-motion` 退化为静态；再加近白 `border` + 近黑 `outline` 两条虚线（outline 画在 border box 外，不与 `::before` 那样因包含块是 padding box 而重叠）。动画只是装饰：不用 fill-mode，页面不绘制时静态填充仍在（§2-H）。**嵌套目标只保留最外层**，否则多个半透明板叠加成不透明一坨。验法：§4.2 打成 IIFE，在 file:// 页里量 left/top/width、去重、未连接节点、双层 hide、`[parent,child]` 只出 1 个 box；分别传 `tone=dark/light` 量 `getComputedStyle(box,'::before').backgroundColor` 应为白 / 黑、标签反色、`animationName` / `iterationCount=infinite`，并算 Rec.709 亮度差（暗底白板 `0.243`、亮底黑板 `0.240`；方向选错只有 `0.015` / `0`；琥珀壁纸白 / 黑板 `0.067` / `0.178`）。**CSS 写在 backtick 模板字符串里：注释中不要出现反引号**，否则会截断字符串（`TS1005`） |
@@ -512,7 +521,7 @@ boot 把旧单槽收养给当前图（`serverRotated` 为真时旧槽属于上�
    然后只对本插件声称的事实做集合差：`--dsw-*`/`--dsh-*` 令牌、`[class*="_…"]` 类名局部段、
    `data-slot` 键、`z-index` 数值、`backdrop-filter`/`isolation`、`data-*` 标记。
    顺带把本插件使用的**每个选择器字面量**在每个被引用的 tag 源码里检查。
-   当前自动浏览器 fixture 遍历 `SUPPORTED_RELEASES` 中的 14 个受支持 tag，不访问已淘汰版本。
+   当前自动浏览器 fixture 遍历 `SUPPORTED_RELEASES` 中的 15 个受支持 tag，不访问已淘汰版本。
    *不能*证明：完整宿主启动、视觉观感或原生桌面行为 —— 那仍然需要独立运行验证。
 
 1. **`npm test`（真实插件宿主半侧 + 模拟宿主上下文）** —— 能证明"配置真的落盘、真的读回、Profile 真的带"。

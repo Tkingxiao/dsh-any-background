@@ -12,6 +12,7 @@ const baselines = [
   ['0.3.0-alpha.1', '741a7ae1a55f760398cf93ae3fd9dbd97cb07e90'],
   ['0.3.0-rc.1', 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87'],
   ['0.3.0-rc.2', '3c8592f5417a5cb74e52832ac656260f3a3b58ee'],
+  ['0.4.0-alpha.1', 'e018ed8b99eca2bef24dcd5299146e4e9ab002c4'],
 ]
 for (const [version, expected] of baselines) {
   const ref = 'dsh-v' + version
@@ -74,7 +75,15 @@ function checkSource(ref, sha, version) {
   assert.match(client('ui-primitives/src/client/MenuSurface.module.css'), /\.material\s*\{[^}]*z-index: -1;[^}]*background: var\(--dsw-menu-surface-fill\);[^}]*backdrop-filter: var\(--dsw-menu-backdrop-filter\)/)
   const manager = client('ui-plugin-manager/src/client/PluginManagerPage.tsx')
   assert.match(manager, /data-plugin-panel/)
-  assert.match(manager, /data-plugin-scope="global".*?<ul className=\{css\.cards\}/s)
-  assert.match(manager, /data-plugin-loading.*?<ul className=\{css\.cards\}/s)
+  if (version.startsWith('0.4.')) {
+    const workspace = client('ui-plugin-manager/src/client/MyPluginsWorkspace.tsx')
+    assert.match(manager, /data-plugin-body/)
+    assert.match(workspace, /data-plugin-scroll-list/)
+    assert.match(workspace, /data-mine-group=\{group\.id\}/)
+    assert.match(client('connection/src/rpc-host.ts'), /peer\.principal\.kind !== 'owner'/)
+  } else {
+    assert.match(manager, /data-plugin-scope="global".*?<ul className=\{css\.cards\}/s)
+    assert.match(manager, /data-plugin-loading.*?<ul className=\{css\.cards\}/s)
+  }
   console.log(`host source: PASS - ${ref} ${sha}; public exports, services, slots, tokens, layout and HTTP admission`)
 }

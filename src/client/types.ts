@@ -145,12 +145,28 @@ export interface ProfileAppearance {
   headerBarOpacity: number
 }
 
+/** Background snapshot owned by one named profile. Image/video bytes live in
+ *  the host's content-addressed profile-assets store; only this safe reference
+ *  and the reconstruction parameters travel in theme-config.json. */
+export interface ProfileBackground {
+  type: BackgroundType
+  mode: BgMode
+  generatedBg: GeneratedBgParams | null
+  videoMime: string | null
+  bgState: BgState
+  videoBgState: BgState
+  asset: string | null
+}
+
 /** A named, saved appearance profile. */
 export interface ProfileEntry {
   id: string
   name: string
   createdAt: string
   config: ProfileAppearance
+  /** Absent on profiles saved before 0.5.6; applying those leaves the current
+   *  background untouched. New profiles restore their complete background. */
+  background?: ProfileBackground
 }
 
 /** One candidate wallpaper in the rotation pool (server-side file + thumbnail). */
@@ -380,10 +396,10 @@ export interface ThemeSectionProps {
   regenerateBg: () => void
   setRegenerateOnReload: (v: boolean) => void
   extractColor: () => Promise<boolean>
-  /** Save the current appearance as a named profile. */
-  saveProfile: (name: string) => boolean
-  /** Apply a saved profile by id. */
-  applyProfile: (id: string) => boolean
+  /** Save the current appearance and background as a named profile. */
+  saveProfile: (name: string) => Promise<boolean>
+  /** Apply a saved profile by id, including its captured background. */
+  applyProfile: (id: string) => Promise<boolean>
   /** Delete a saved profile by id. */
   deleteProfile: (id: string) => boolean
   /** Rename a saved profile by id. */

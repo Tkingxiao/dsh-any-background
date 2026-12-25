@@ -4,14 +4,14 @@
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-any-background?color=4d6bfe"></a>
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm monthly downloads" src="https://img.shields.io/npm/dm/dsh-any-background?color=4d6bfe"></a>
   <a href="https://github.com/Tkingxiao/dsh-any-background/blob/main/LICENSE"><img alt="License: MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-4d6bfe"></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="DSH 0.2.2-alpha.2 through 0.3.0" src="https://img.shields.io/badge/DSH-0.2.2--alpha.2%20~%200.3.0-4d6bfe" /></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="DSH 0.2.2-alpha.2 through 0.4.0" src="https://img.shields.io/badge/DSH-0.2.2--alpha.2%20~%200.4.0-4d6bfe" /></a>
   <a href="https://github.com/topics/dsh-better-sidebar"><img alt="Plugin ecosystem: GitHub topic dsh-better-sidebar" src="https://img.shields.io/badge/plugin%20ecosystem-topic%20dsh--better--sidebar-4d6bfe" /></a><br /><br />
   <a href="https://github.com/Tkingxiao/dsh-any-background"><img src="https://img.shields.io/github/stars/Tkingxiao/dsh-any-background?style=social" alt="GitHub stars"></a>
 </p>
 
 English | [中文](README.zh.md)
 
-A **DeepSeek Harness** appearance plugin with custom theme colors, image, video and generated wallpapers, and opacity and blur controls for each surface. Supports **DSH `0.2.2-alpha.2` through `0.3.0`**.
+A **DeepSeek Harness** appearance plugin with custom theme colors, image, video and generated wallpapers, and opacity and blur controls for each surface. Supports **DSH `0.2.2-alpha.2` through `0.4.0`**.
 
 ---
 
@@ -123,7 +123,7 @@ pnpm dsh web
 
 ## Compatibility
 
-- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness) supports `0.2.2-alpha.2` through `0.3.0` inclusive.** All `0.3.0` prereleases can load using the same adapter, including future alpha and RC builds. The first `0.3.1` prerelease and later versions are excluded.
+- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness) supports the `0.2.2`–`0.3.0` lines and `0.4.0-alpha.1`–`0.4.0` inclusive.** Future prereleases on those verified lines use the same adapter. The `0.3.1` line and `0.4.1` or later are excluded until checked.
 - **Verified builds** (`dsh.compatibility.dshReleases`):
 
   | Host build | Facts folder | Notes |
@@ -131,6 +131,7 @@ pnpm dsh web
   | `0.2.2-alpha.2` ~ `0.2.2-rc.5` | `v0-2-2` | 7 registered builds; includes isolated web-host checks |
   | `0.2.3-alpha.1` ~ `0.2.3-alpha.4` | `v0-2-3` | 4 registered builds; alpha.4 has an isolated web-host run |
   | `0.3.0-alpha.1`, `0.3.0-rc.1`, `0.3.0-rc.2` | `v0-3-0` | pinned source and browser checks, plus isolated RC2 web testing |
+  | `0.4.0-alpha.1` | `v0-4-0` | pinned source, browser fixture, owner-only route checks and isolated web-host load/RPC testing |
   | unrecognized line within the supported range | `unknown` | uses available public markers only |
 
 - **Adapter facts and verification limits**: release detection, module/slot contracts, HTTP admission, CSS/layout differences, historical web-host runs, and the reusable validation process are documented in the [host adaptation guide](docs/host-adaptation.md). React 18 and 19 are accepted; web smoke is not native desktop verification.
@@ -140,10 +141,10 @@ pnpm dsh web
 ## Permissions, side effects & boundaries
 
 - **Integration form**: an official Profile Bundle — `package.json` declares `dsh.bundle.patch: ./cordis.patch.yml` (a loader insert layer) and the repository ships ready-to-use prebuilt artifacts (`lib/index.js`, `lib/client.js`). No install scripts, no postinstall, no native binaries, no build step at install time.
-- **Filesystem**: the server half reads and writes only inside `<dsh home>/.dsh-any-background-data/` (config, wallpaper, rotation pool, video, font) and touches nothing outside it; config writes are atomic (temp file + rename). These files live on the real disk, so they are **outside generation restore — it neither captures nor rolls them back**; deleting the directory is a full plugin reset.
+- **Filesystem**: the server half reads and writes only inside `<dsh home>/.dsh-any-background-data/` (config, wallpaper, rotation pool, named-profile assets, video, font) and touches nothing outside it; config writes are atomic (temp file + rename). These files live on the real disk, so they are **outside generation restore — it neither captures nor rolls them back**; deleting the directory is a full plugin reset.
 - **Network**: exactly one outbound fetch, and only when the user pastes an http/https image or video URL and presses Apply. No telemetry, no other external calls.
 - **Shell / native**: none. No `child_process`, no native modules, no dynamically downloaded binaries.
-- **HTTP surface**: only `/dsh-any-background/{video,wallpaper,font}` (GET/HEAD streaming) with the matching `*/upload` POST routes (100 MB cap), plus the dedicated RPC channel `/dsh-any-background`, all under the local dsh web server. No extra listening ports.
+- **HTTP surface**: only `/dsh-any-background/{video,wallpaper,font,rotation/file,profile-asset}` (GET/HEAD streaming) with the matching media `*/upload` POST routes, plus the dedicated RPC channel `/dsh-any-background`, all under the local dsh web server. No extra listening ports.
 - **Restart required**: the first install needs a (re)start of `dsh web` to load the client bundle; settings changes afterwards apply live and persist automatically. Changing plugin version requires a restart to pick up the new `lib/client.js`.
 - **Tests & verification**: `pnpm run typecheck` (full tsc check), `pnpm run bundle` (tsdown emits `lib/`), and `npm test`, which starts the real host half and round-trips config writes, reads and profiles plus the upload fence. Visual changes go through two further paths: a local mock page that measures computed values, and real `dsh web` testing slider by slider.
 - **Known limitations**:
@@ -153,14 +154,14 @@ pnpm dsh web
 
 ## Changelog
 
+### 0.5.6
+- Adapt to DSH `0.4.0-alpha.1`: use the new plugin-manager workspace selectors and require an owner principal for every RPC and upload write while preserving authenticated non-owner denial.
+- Save each named profile's complete background, including image/video bytes in a content-addressed asset store and generated-background parameters, so switching profiles restores the wallpaper without re-selecting it (#49). Theme export/import carries those profile assets too.
+
 ### 0.5.5
 - Raise the minimum supported DSH build to `0.2.2-alpha.2`; remove earlier host adapters, declarations, and old-structure selector fallbacks.
 - Support DSH `0.3.0-rc.2`. Shorter version ranges and a matching `dsh-home-paths` dependency fix dshmarket incorrectly reporting DSH 0.3 as incompatible (#47).
 - Restore the Theme navigation icon, keep English tabs visible in narrow settings panels and fix invisible button text in default themes. Reduced motion now skips delays when switching pages. See the [host adaptation guide](docs/host-adaptation.md).
-
-### 0.5.4
-- Fix desktop shells such as dsh-tauri covering wallpapers with an opaque `#root` background (issue #46). Clear that background only while an image, video or generated wallpaper layer exists; removal or plugin disposal restores the shell's current background, including appearance styles injected later.
-- Add desktop/mobile browser regression checks for shell style ordering, visible wallpaper pixels and lifecycle cleanup. A complete DSH web host passed upload, reload and removal; native dsh-tauri window behavior remains untested. See the [verification record](docs/issue-46-2026-12-11.md).
 
 ## License
 

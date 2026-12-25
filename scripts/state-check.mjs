@@ -35,6 +35,17 @@ for (const raw of [null, [], true, { color: 'var(--host)', opacity: NaN }, { opa
 adoptConfig({ profiles: [{ id: 'legacy', config: {} }, { id: 'custom', config: { taskHighlight: { color: '#123', opacity: 0 } } }] })
 assert.deepEqual(cfg.profiles[0].config.taskHighlight, { color: null, noticeColor: null, opacity: 0.32 })
 assert.deepEqual(cfg.profiles[1].config.taskHighlight, { color: '#112233', noticeColor: null, opacity: 0 })
+adoptConfig({ profiles: [
+  { id: 'wallpaper', config: {}, background: {
+    type: 'image', mode: 'fill', asset: '0123456789abcdef0123456789abcdef.png',
+    bgState: { zoom: 2, x: 0.2, y: 0.8, iw: 1200, ih: 800 },
+  } },
+  { id: 'unsafe', config: {}, background: { type: 'image', asset: '../wallpaper.png' } },
+] })
+assert.equal(cfg.profiles[0].background.asset, '0123456789abcdef0123456789abcdef.png', 'profile background keeps a safe asset reference')
+assert.equal(cfg.profiles[0].background.mode, 'fill', 'profile background keeps its placement mode')
+assert.equal(cfg.profiles[0].background.bgState.zoom, 2, 'profile background keeps its framing')
+assert.equal(cfg.profiles[1].background.asset, null, 'profile background drops a traversal-shaped asset reference')
 assert.deepEqual(normalizeTaskHighlight({ color: '#abc', opacity: 0.6 }),
   { color: '#aabbcc', noticeColor: null, opacity: 0.6 }, 'legacy highlight settings retain color and strength')
 

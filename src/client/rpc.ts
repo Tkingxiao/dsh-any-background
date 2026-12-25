@@ -335,3 +335,58 @@ export async function rotationRestore(items: RotationPoolEntry[]): Promise<{ ok:
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export function profileAssetUrl(file: string): string {
+  return `/dsh-any-background/profile-asset?f=${encodeURIComponent(file)}`
+}
+
+export async function captureProfileBackground(type: string): Promise<{ ok: boolean; asset?: string | null; videoMime?: string | null; error?: string }> {
+  if (!rpcCallFn) return { ok: false, error: 'rpc not ready' }
+  try {
+    const res = await rpcCallFn(rpcEndpoint('profileCapture'), { type })
+    if (res && res.ok === true) return (res.value ?? { ok: false, error: 'no value' }) as { ok: boolean; asset?: string | null; videoMime?: string | null; error?: string }
+    return { ok: false, error: (res as { error?: { message?: string } })?.error?.message ?? 'request failed' }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export async function activateProfileBackground(kind: 'image' | 'video' | 'none', asset: string | null): Promise<{
+  ok: boolean
+  wallpaperUrl?: string | null
+  wallpaperKey?: string | null
+  videoUrl?: string | null
+  videoMime?: string | null
+  error?: string
+}> {
+  if (!rpcCallFn) return { ok: false, error: 'rpc not ready' }
+  try {
+    const res = await rpcCallFn(rpcEndpoint('profileActivate'), { kind, asset })
+    if (res && res.ok === true) return (res.value ?? { ok: false, error: 'no value' }) as {
+      ok: boolean
+      wallpaperUrl?: string | null
+      wallpaperKey?: string | null
+      videoUrl?: string | null
+      videoMime?: string | null
+      error?: string
+    }
+    return { ok: false, error: (res as { error?: { message?: string } })?.error?.message ?? 'request failed' }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+export async function pruneProfileAssets(keep: string[]): Promise<void> {
+  await rpcCall('profileAssetsPrune', { keep })
+}
+
+export async function restoreProfileAssets(assets: Record<string, string>): Promise<{ ok: boolean; restored?: number; error?: string }> {
+  if (!rpcCallFn) return { ok: false, error: 'rpc not ready' }
+  try {
+    const res = await rpcCallFn(rpcEndpoint('profileAssetsRestore'), { assets })
+    if (res && res.ok === true) return (res.value ?? { ok: false, error: 'no value' }) as { ok: boolean; restored?: number; error?: string }
+    return { ok: false, error: (res as { error?: { message?: string } })?.error?.message ?? 'request failed' }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

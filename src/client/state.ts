@@ -1,4 +1,4 @@
-import type { BgState, ThemeConfig, PartOpacities, PartBlurs, PartStrokes, StrokeConfig, BgMode, ProfileEntry, RotationConfig, RotationItem, ScheduleConfig, SchemeOverride, ProfileAppearance, CaptionInkMode, UrlRefreshConfig } from './types'
+import type { BackgroundType, BgState, ThemeConfig, PartOpacities, PartBlurs, PartStrokes, StrokeConfig, BgMode, ProfileEntry, ProfileBackground, RotationConfig, RotationItem, ScheduleConfig, SchemeOverride, ProfileAppearance, CaptionInkMode, UrlRefreshConfig, GeneratedBgParams } from './types'
 import { DEFAULT_TASK_HIGHLIGHT, normalizeTaskHighlight } from '../shared/task-highlight.ts'
 
 export const DEFAULT_CONFIG: ThemeConfig = {
@@ -339,6 +339,28 @@ const cl = (n: unknown, lo: number, hi: number, def: number): number =>
   typeof n === 'number' ? Math.min(hi, Math.max(lo, n)) : def
 
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+const PROFILE_ASSET_RE = /^[0-9a-f]{32}\.(jpg|jpeg|png|gif|webp|mp4|webm|ogv|mov|mkv)$/
+
+function adoptProfileBackground(raw: unknown): ProfileBackground | undefined {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const b = raw as Partial<ProfileBackground>
+  if (!['image', 'video', 'mesh', 'shader', 'pattern'].includes(b.type as string)) return undefined
+  const type = b.type as BackgroundType
+  const generated = b.generatedBg !== null && typeof b.generatedBg === 'object'
+    ? normalizeGeneratedBg(b.generatedBg as GeneratedBgParams)
+    : null
+  return {
+    type,
+    mode: (['fit', 'fill', 'stretch', 'tile', 'center'] as BgMode[]).includes(b.mode as BgMode)
+      ? b.mode as BgMode
+      : DEFAULT_CONFIG.bgMode,
+    generatedBg: generated?.type === type ? generated : null,
+    videoMime: typeof b.videoMime === 'string' ? b.videoMime : null,
+    bgState: adoptBgState((b.bgState ?? {}) as Partial<BgState>),
+    videoBgState: adoptBgState((b.videoBgState ?? {}) as Partial<BgState>),
+    asset: typeof b.asset === 'string' && PROFILE_ASSET_RE.test(b.asset) ? b.asset : null,
+  }
+}
 
 function adoptProfiles(raw: unknown): ProfileEntry[] {
   if (!Array.isArray(raw)) return []
@@ -348,6 +370,7 @@ function adoptProfiles(raw: unknown): ProfileEntry[] {
     if (typeof p.id !== 'string' || p.id.length === 0 || p.id.length > 64) continue
     if (out.some(e => e.id === p.id)) continue
     const ac = (p.config ?? {}) as Partial<ProfileAppearance>
+    const background = adoptProfileBackground(p.background)
     out.push({
       id: p.id,
       name: typeof p.name === 'string' && p.name.trim() ? p.name.slice(0, 60) : 'Profile',
@@ -368,6 +391,7 @@ function adoptProfiles(raw: unknown): ProfileEntry[] {
         headerOpacity: clamp01(ac.headerOpacity, DEFAULT_CONFIG.headerOpacity),
         headerBarOpacity: clamp01(ac.headerBarOpacity, DEFAULT_CONFIG.headerBarOpacity),
       },
+      ...(background === undefined ? {} : { background }),
     })
   }
   return out

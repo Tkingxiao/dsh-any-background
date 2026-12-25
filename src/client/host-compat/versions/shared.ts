@@ -38,6 +38,20 @@ export const PLUGIN_PAGE_FROST_RULE =
   '-webkit-backdrop-filter:var(--dsh-any-blur-settings,none);' +
   'backdrop-filter:var(--dsh-any-blur-settings,none)}'
 
+/** DSH 0.4 replaced the plugin manager's flat group lists with the installed
+ *  workspace. Each group remains a stable section under the public scroll-list
+ *  marker; dialog descendants still escape the local stacking context. */
+export const PLUGIN_PAGE_WORKSPACE_FROST_RULE =
+  '[data-plugin-panel] [data-plugin-scroll-list]>[data-mine-group]{' +
+  'position:relative;isolation:isolate;padding:8px;border-radius:14px}' +
+  '[data-plugin-panel] [data-plugin-scroll-list]>[data-mine-group]:has([role="dialog"]){' +
+  'isolation:auto}' +
+  '[data-plugin-panel] [data-plugin-scroll-list]>[data-mine-group]::before{' +
+  'content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;' +
+  'background:var(--dsh-any-bg-settings-surface,var(--dsw-alias-bg-layer-2));' +
+  '-webkit-backdrop-filter:var(--dsh-any-blur-settings,none);' +
+  'backdrop-filter:var(--dsh-any-blur-settings,none)}'
+
 /** Non-MenuSurface popovers still consume this host alias. */
 export const MENU_FILL_TOKEN = '--dsw-specific-menu'
 
