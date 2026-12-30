@@ -103,6 +103,45 @@
     }
   },
   "dsh": {
+    "dataDirsVersion": 2,
+    "dataDirs": [
+      {
+        "id": "any-background-data",
+        "root": "dshHome",
+        "path": ".dsh-any-background-data",
+        "role": "config",
+        "exclude": [
+          "wallpaper.upload.tmp",
+          "video.upload.tmp",
+          "font.upload.tmp",
+          "video.download.tmp"
+        ],
+        "label": {
+          "zh": "背景与外观配置及素材",
+          "en": "Background & appearance data"
+        },
+        "children": [
+          {
+            "id": "any-background-rotation",
+            "path": "rotation",
+            "role": "assets",
+            "label": {
+              "zh": "轮换壁纸库",
+              "en": "Rotation wallpapers"
+            }
+          },
+          {
+            "id": "any-background-profile-assets",
+            "path": "profile-assets",
+            "role": "assets",
+            "label": {
+              "zh": "配置预设素材",
+              "en": "Profile assets"
+            }
+          }
+        ]
+      }
+    ],
     "compatibility": {
       "dsh": ">=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0 || >=0.4.0-alpha.1 <0.4.1-0",
       "dshReleases": {
