@@ -13,6 +13,7 @@ const baselines = [
   ['0.3.0-rc.1', 'bb6cdc38265d7e445b9ae6e18ff025cc918a9b87'],
   ['0.3.0-rc.2', '3c8592f5417a5cb74e52832ac656260f3a3b58ee'],
   ['0.4.0-alpha.1', 'e018ed8b99eca2bef24dcd5299146e4e9ab002c4'],
+  ['0.4.1-alpha.2', '361c7c02f1cdfd9afb63042cbbdf7f909d127754'],
 ]
 for (const [version, expected] of baselines) {
   const ref = 'dsh-v' + version
@@ -81,6 +82,13 @@ function checkSource(ref, sha, version) {
     assert.match(workspace, /data-plugin-scroll-list/)
     assert.match(workspace, /data-mine-group=\{group\.id\}/)
     assert.match(client('connection/src/rpc-host.ts'), /peer\.principal\.kind !== 'owner'/)
+    const rowPaths = git('ls-tree', '-r', '--name-only', sha, 'packages/client/ui-workspace/src/client/rows').split(/\r?\n/)
+    const splitSearchRow = rowPaths.find(path => path.endsWith('/SearchResultItem.tsx'))
+    const searchRows = splitSearchRow === undefined
+      ? client('ui-workspace/src/client/rows/Rows.tsx')
+      : source(splitSearchRow)
+    assert.match(searchRows, /css\.searchResultRow[\s\S]*?css\.searchResultHeading[\s\S]*?css\.slot[\s\S]*?SessionStatusDots/,
+      'search status remains in the leading slot regardless of component file placement')
   } else {
     assert.match(manager, /data-plugin-scope="global".*?<ul className=\{css\.cards\}/s)
     assert.match(manager, /data-plugin-loading.*?<ul className=\{css\.cards\}/s)

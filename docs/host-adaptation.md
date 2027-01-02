@@ -12,8 +12,9 @@
 | `0.2.3` | `0.2.3-alpha.1` 至 `0.2.3-alpha.4` | `v0-2-3` | 源码与浏览器 CSS 核查；`alpha.4` 有隔离完整 web 宿主运行记录 |
 | `0.3.0` | `0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.2` | `v0-3-0` | 固定源码核查与浏览器 fixture；RC2 有隔离安装版和源码版 Web 实测 |
 | `0.4.0` | `0.4.0-alpha.1` | `v0-4-0` | 固定源码与浏览器 fixture；隔离完整 Web 宿主实测 |
+| `0.4.1` | `0.4.1-alpha.2` | `v0-4-1` | 固定源码与浏览器 fixture；隔离完整 Web 宿主实测 |
 
-支持 `0.2.2-alpha.2` 至 `0.3.0` 正式版，以及 `0.4.0-alpha.1` 至 `0.4.0` 正式版。各版本线的后续 alpha、RC 与其他同线构建由 `line` 路由共用该线 adapter；这不表示每个构建都单独跑过完整宿主测试。`0.3.1` 线与 `0.4.1` 起的版本由宿主和市场的范围检查拦截。范围内未识别的版本线使用 `unknown` adapter。
+支持 `0.2.2-alpha.2` 至 `0.3.0` 正式版、`0.4.0-alpha.1` 至 `0.4.0` 正式版，以及 `0.4.1-alpha.1` 至 `0.4.1` 正式版。各版本线的后续 alpha、RC 与其他同线构建由 `line` 路由共用该线 adapter；这不表示每个构建都单独跑过完整宿主测试。`0.3.1` 线与 `0.4.2` 起的版本由宿主和市场的范围检查拦截。范围内未识别的版本线使用 `unknown` adapter。
 
 ## 入口与调用链
 
@@ -80,7 +81,7 @@ DSH `0.4.0` 中 `auth: 'required'` 只表示请求已准入，不等同于 owner
 | 层级 | 已核对的 web CSS 包含 handle `z-index:11`、leading seat `15`、overlay `20`；drawer `71` 高于 mask `70`，插件侧栏提层仍低于 overlay |
 | `MenuSurface` root 与 material child | root 带 `[data-menu-material]`；独立、隔离且 `z-index:-1` 的 material child 承载 fill 与 backdrop filter。Adapter 提供 fill token 和 frost 所属 token；不要把 filter 放到 root |
 | Theme tokens | 菜单 fill/group、侧栏 fill/washes、背景层、input/menu tokens，以及声明在 `body` 的 font family，均以宿主源码为准，不从颜色字面量推断 |
-| Session/search rows | 原生前导 `StateDot[data-state=done|warning|error]` 与 row/search markers 是语义锚点。搜索结果标签随版本可能不同；fixture 应读取目标 tag 的 `Rows.tsx` 直接结构，排除 hover card 内的嵌套状态点 |
+| Session/search rows | 原生前导 `StateDot[data-state=done|warning|error]` 与 row/search markers 是语义锚点。搜索结果标签随版本可能不同，组件也可能从 `Rows.tsx` 拆到独立文件；fixture 应按目标 tag 查找真实组件，排除 hover card 内的嵌套状态点 |
 | CSS Modules | 只有在源码证据充分时才使用 local-name suffix 形状；构建 hash 不稳定。优先语义化 `data-*`、`data-slot` 与 material markers |
 
 宿主 module resolver 按精确 ID 优先于 `/client` alias。`store` package 的 client store handle 从根导出；其它 client packages 各自公开 client entry。不要用猜测路径替换这些导出契约。
@@ -93,6 +94,7 @@ DSH `0.4.0` 中 `auth: 'required'` 只表示请求已准入，不等同于 owner
 - **`0.2.3-alpha.4`**：空侧栏可折叠，drawer 打开时使用 `transform:none`，固定浮层可越过 overflow 边界；插件保留该行为，只过滤宿主 underlay。Session rows 与 search headings 提供直接原生状态标记，搜索结果标签可能因版本不同而变化。
 - **`0.3.0`**：在 alpha.1、rc.1、rc.2 的固定源码 commit 核对了 AppFrame 顺序、rightbar anchor、层级、MenuSurface material、theme tokens、header/settings/sidebar slots、公开 module exports 和 `data-plugin` / `data-path` styles。RC2 新增可选 `settings.section.icon`，按 section id 匹配并拥有默认图标回退；最低版本 `0.2.2-alpha.2` 没有该插槽。默认主题的 `--dsw-alias-brand-text` 可与 `--dsw-alias-brand-primary` 同色，插件按钮使用 `--dsw-alias-label-primary-inverted`，浏览器支持时按实际底色取对比色。WebServer 将 admitted peer 传给 handler；`Connection.admit` 是 Connection API，不是 WebServer 方法。
 - **`0.4.0`**：在 `0.4.0-alpha.1` 固定 commit 核对了模块 ID、store/service 导出、settings/sidebar/header slots、AppFrame 层级、MenuSurface material、主题 token 和 WebServer admission，均保留 0.3 契约。插件管理页改为 `[data-plugin-panel] [data-plugin-scroll-list] > [data-mine-group]` 工作区结构，旧 `data-plugin-scope` / `data-plugin-loading` 列表不再存在；`v0-4-0` 使用新规则。admitted Peer 的 owner principal 检查见上文。
+- **`0.4.1`**：在 `0.4.1-alpha.2`（`361c7c02`）固定 commit 核对公开模块 exports、theme/settings/sidebar/header slots、AppFrame 顺序与 rightbar anchor、层级、MenuSurface material、主题 token、插件管理页结构和 owner-only admission，均保留 0.4.0 契约。搜索结果行拆到 `SearchResultItem.tsx`，但 `.searchResultRow`、heading、leading slot 与原生 `StateDot` 结构和插件选择器不变；`v0-4-1` 因而复用 0.4.0 的能力结论。该宿主根 manifest 要求 Node `^24.22.3 || >=26.13.1`，完整 Web 验证须使用满足要求的运行时。
 
 任务状态高亮按宿主原生 row state 工作，不根据 selection 或任意后代节点猜测。目标是未读完成项和待处理/错误通知；确认已读或处理通知后撤销。共享 selector 使用 session row 的直接前导 slot，以及 search heading 对应的直接结构。完整产品语义见[产品决策摘要](product-decisions.md)。
 
@@ -116,7 +118,7 @@ PR #44 的行内代码回归是跨版本 CSS fixture：行内代码不独立施�
 
 宿主提供 `engines.dsh` 时，该字段是实际 loader gate；准入比较包含 prerelease。Exact build 清单需与 classifier 和 manifest 同步；六条 DSH client peer ranges 与 lockfile specifiers 也要同步，但它们不能替代 `engines.dsh` gate。`dsh.compatibility.dshReleases` 是逐构建兼容记录，不能替代源码验证。
 
-当前范围为 `>=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0 || >=0.4.0-alpha.1 <0.4.1-0`，包含 0.3.0 与 0.4.0 的预发布和正式版，拒绝 0.3.1 线、0.4.0-alpha.1 之前的 0.4 构建和 0.4.1 起版本。短声明也避免 dshmarket 丢弃超过 256 字符的范围后误读依赖版本（#47）。`dsh-home-paths` 是普通依赖，市场会独立检查它，因此与加载范围同步。安装或更新插件后要重启 DSH，因为兼容检查在 profile 组装时执行，新的客户端 bundle 也需重新加载。
+当前范围为 `>=0.2.2-alpha.2 <0.4.2-0` 不能表达其中对 0.3.1 线的拒绝，因此实际声明为 `>=0.2.2-alpha.2 <0.2.3-0 || >=0.2.3-0 <0.3.0-0 || >=0.3.0-0 <0.3.1-0 || >=0.4.0-alpha.1 <0.4.1-0 || >=0.4.1-alpha.1 <0.4.2-0`。它包含 0.3.0、0.4.0 与 0.4.1 的受支持预发布和正式版，拒绝 0.3.1 线、0.4.0-alpha.1 之前的 0.4 构建、早于 `0.4.1-alpha.1` 的 0.4.1 构建和 0.4.2 起版本。短声明也避免 dshmarket 丢弃超过 256 字符的范围后误读依赖版本（#47）。`dsh-home-paths` 是普通依赖，市场会独立检查它，因此与加载范围同步。安装或更新插件后要重启 DSH，因为兼容检查在 profile 组装时执行，新的客户端 bundle 也需重新加载。
 
 ## 验证流程与边界
 
@@ -141,7 +143,7 @@ node scripts/host-source-check.mjs $HOST_ROOT
 node scripts/compat-browser-check.mjs $HOST_ROOT $OUT
 ```
 
-仓库内 `host-source-check.mjs` 固定核对 `0.3.0` 的 alpha.1（`741a7ae1`）、rc.1（`bb6cdc38`）、rc.2（`3c8592f5`）与 `0.4.0-alpha.1`（`e018ed8b`）；可传额外 ref 核对标签后的同版本检出。浏览器检查按 `SUPPORTED_RELEASES` 读取真实宿主 CSS 与插件函数，目前覆盖 15 个登记 tag、layout cases、四种设置宽度、双语导航、按钮对比度、MenuSurface paint、wallpaper-root lifecycle 和 inline-code regression。它是浏览器 fixture，不是完整宿主启动。
+仓库内 `host-source-check.mjs` 固定核对 `0.3.0` 的 alpha.1（`741a7ae1`）、rc.1（`bb6cdc38`）、rc.2（`3c8592f5`）、`0.4.0-alpha.1`（`e018ed8b`）与 `0.4.1-alpha.2`（`361c7c02`）；可传额外 ref 核对标签后的同版本检出。浏览器检查按 `SUPPORTED_RELEASES` 读取真实宿主 CSS 与插件函数，目前覆盖 16 个登记 tag、layout cases、四种设置宽度、双语导航、按钮对比度、MenuSurface paint、wallpaper-root lifecycle 和 inline-code regression。它是浏览器 fixture，不是完整宿主启动。
 
 ### 已有验证结论
 
@@ -150,5 +152,6 @@ node scripts/compat-browser-check.mjs $HOST_ROOT $OUT
 - DSH `0.2.3-alpha.4` 有隔离 web-host 运行，覆盖宿主 React 19 runtime、设置交互、持久化/刷新、上传/媒体和 401/403。任务状态渲染使用 native-owner 合成事件，不证明真实模型生成或远端审批往返。
 - DSH `0.3.0-rc.2` 的安装版和标签后源码检出都实际装载了同一发布 tarball。隔离 Web 验证了设置交互、主背景模糊开关、图片上传、取色、刷新恢复、移除壁纸、401/403 和关闭后的样式清理。两套 `headless`/`web` 配置均通过组合解析，schema 保持宿主的原有部分导出诊断，没有新增诊断。首次启动的登录提示与预览提示是宿主流程。
 - DSH `0.4.0-alpha.1` 完成固定源码契约核对、浏览器 fixture 和插件 smoke 中的 owner/非 owner 写路由断言。隔离完整 Web 宿主在满足宿主引擎范围的 Node `24.24.0` 下成功启动并装载本地发布包，页面 boot graph 含插件，`read` 返回 `version=0.4.0-alpha.1` / `channel=0.4.0`，无凭证写 RPC 返回 401；图片上传、Profile 背景捕获、清空与恢复均经真实 RPC/路由通过。尚未逐滑块做视觉审核。
+- DSH `0.4.1-alpha.2` 使用固定源码重新构建 host、client 与 Web 壳，并在 Node `24.24.0` 下以隔离 profile 装载本仓 `0.5.7` tarball。真实 `dsh web` 无头浏览器链路验证了 boot graph 与插件入口、`read` 返回 `channel=0.4.1`、主题服务色板生效、设置页五类入口、图片上传、匿名媒体与 Profile 资产读取、401 无凭证写入、403 外域 Origin、命名配置保存与背景资产恢复，以及刷新后的颜色/壁纸/配置持久化；页面无异常。该次宿主构建缺少可选的 CUA Windows 原生 helper，宿主打印的 `cua-windows` 未激活警告与本插件链路无关；未逐滑块做视觉审核。
 
 目前没有证据证明 Windows/macOS 原生桌面合成或 OS compositor 行为。Browser 截图和 web smoke 不能当作 desktop 验证。用户壁纸的对比度随图片变化，fixture 中的对比度数字不是普适可读性保证。

@@ -138,7 +138,14 @@ try {
       code: execFileSync('git', ['show', `${tag}:${rowsFilename}`], { cwd: hostRoot }), cssModules: { pattern: '[hash]_[local]' } })
     const rowClasses = Object.fromEntries(Object.entries(rows.exports).map(([name, value]) => [name, value.name]))
     const rowSource = execFileSync('git', ['show', `${tag}:${rowsFilename.replace('.module.css', '.tsx')}`], { cwd: hostRoot, encoding: 'utf8' })
-    const searchTag = rowSource.match(/export function SearchResultItem[\s\S]*?return\s*\(\s*<(button|div)/)?.[1]
+    const rowPaths = execFileSync('git', ['ls-tree', '-r', '--name-only', tag, 'packages/client/ui-workspace/src/client/rows'], { cwd: hostRoot, encoding: 'utf8' }).split(/\r?\n/)
+    const splitSearchRow = rowPaths.find(path => path.endsWith('/SearchResultItem.tsx'))
+    const searchSource = splitSearchRow === undefined
+      ? rowSource
+      : execFileSync('git', ['show', `${tag}:${splitSearchRow}`], { cwd: hostRoot, encoding: 'utf8' })
+    const searchBody = searchSource.slice(searchSource.indexOf('export function SearchResultItem'))
+    const searchRowStart = searchBody.slice(0, searchBody.indexOf('css.searchResultRow'))
+    const searchTag = [...searchRowStart.matchAll(/<(button|div)\b/g)].at(-1)?.[1]
     assert.ok(searchTag, `${tag}: search row element is read from native Rows.tsx`)
     const dotPath = execFileSync('git', ['ls-tree', '-r', '--name-only', tag, 'packages/client/ui-primitives/src'], { cwd: hostRoot, encoding: 'utf8' })
       .split(/\r?\n/).find(path => path.endsWith('/StateDot.tsx'))

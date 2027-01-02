@@ -4,14 +4,14 @@
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm 版本" src="https://img.shields.io/npm/v/dsh-any-background?color=4d6bfe"></a>
   <a href="https://www.npmjs.com/package/dsh-any-background"><img alt="npm 月下载量" src="https://img.shields.io/npm/dm/dsh-any-background?color=4d6bfe"></a>
   <a href="https://github.com/Tkingxiao/dsh-any-background/blob/main/LICENSE"><img alt="License: MITNC-1.0" src="https://img.shields.io/badge/license-MITNC--1.0-4d6bfe"></a>
-  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="支持 DSH 0.2.2-alpha.2 至 0.4.0" src="https://img.shields.io/badge/DSH-0.2.2--alpha.2%20~%200.4.0-4d6bfe" /></a>
+  <a href="https://www.npmjs.com/package/@deepseek-ai/dsh?activeTab=versions"><img alt="支持 DSH 0.2.2-alpha.2 至 0.4.1" src="https://img.shields.io/badge/DSH-0.2.2--alpha.2%20~%200.4.1-4d6bfe" /></a>
   <a href="https://github.com/topics/dsh-better-sidebar"><img alt="插件生态：GitHub topic dsh-better-sidebar" src="https://img.shields.io/badge/%E6%8F%92%E4%BB%B6%E7%94%9F%E6%80%81-topic%20dsh--better--sidebar-4d6bfe" /></a><br /><br />
   <a href="https://github.com/Tkingxiao/dsh-any-background"><img src="https://img.shields.io/github/stars/Tkingxiao/dsh-any-background?style=social" alt="GitHub stars"></a>
 </p>
 
 [English](README.md) | 中文
 
-一个 **DeepSeek Harness** 外观插件，支持自定义主题色、图片、视频和生成壁纸，以及逐表面的透明度与模糊度控制。适用于 **DSH `0.2.2-alpha.2` 至 `0.4.0`**。
+一个 **DeepSeek Harness** 外观插件，支持自定义主题色、图片、视频和生成壁纸，以及逐表面的透明度与模糊度控制。适用于 **DSH `0.2.2-alpha.2` 至 `0.4.1`**。
 
 ---
 
@@ -123,7 +123,7 @@ pnpm dsh web
 
 ## 兼容性
 
-- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness) 支持 `0.2.2`–`0.3.0` 与 `0.4.0-alpha.1`–`0.4.0`。** 已验证版本线上的后续预发布版沿用同一适配器；`0.3.1` 线与 `0.4.1` 及之后版本在核对前不放行。
+- **[`dsh web`](https://github.com/deepseek-ai/deepseek-harness) 支持 `0.2.2`–`0.3.0`、`0.4.0-alpha.1`–`0.4.0` 与 `0.4.1-alpha.1`–`0.4.1`。** 已验证版本线上的后续预发布版沿用同一适配器；`0.3.1` 线与 `0.4.2` 及之后版本在核对前不放行。
 - **核对过的构建**（`dsh.compatibility.dshReleases`）：
 
   | 宿主构建 | 事实目录 | 说明 |
@@ -132,6 +132,7 @@ pnpm dsh web
   | `0.2.3-alpha.1` ~ `0.2.3-alpha.4` | `v0-2-3` | 登记 4 个构建；alpha.4 有隔离 web 宿主运行记录 |
   | `0.3.0-alpha.1`、`0.3.0-rc.1`、`0.3.0-rc.2` | `v0-3-0` | 固定源码与浏览器回归，RC2 另有隔离 Web 实测 |
   | `0.4.0-alpha.1` | `v0-4-0` | 固定源码、浏览器回归、仅 owner 可写检查，以及隔离 Web 装载/RPC 实测 |
+  | `0.4.1-alpha.2` | `v0-4-1` | 固定源码、浏览器回归与隔离 Web 完整链路实测 |
   | 范围内无法识别的版本线 | `unknown` | 仅使用可识别的公开标记 |
 
 - **适配事实与验证边界**：版本检测、模块/slot 契约、HTTP 准入、CSS/布局差异、历史 web 宿主验证及可复用的核对流程见[宿主适配指南](docs/host-adaptation.md)。React 18 与 19 均在 peer 范围内；web smoke 不等于原生桌面验证。
@@ -142,6 +143,7 @@ pnpm dsh web
 
 - **接入形态**：官方 Profile Bundle——`package.json` 声明 `dsh.bundle.patch: ./cordis.patch.yml`（loader 插入层），仓库直接提交可用的预构建产物（`lib/index.js`、`lib/client.js`）。无安装脚本、无 postinstall、无 native 二进制，安装时不执行任何构建。
 - **文件系统**：服务端只在 `<dsh 主目录>/.dsh-any-background-data/` 内读写（配置、壁纸、轮换池、命名配置的壁纸资产、视频、字体），不触碰该目录之外的任何路径；配置写入为原子写（临时文件 + rename）。这些文件落在真实磁盘上，**不受 generation 恢复影响、也不会被其回滚**——删除该目录即彻底重置插件。
+- **备份与迁移**：manifest 通过 `dsh.dataDirs` 将此目录声明为单个配置区域，并排除所有 `*.tmp` 临时文件。配置引用的主壁纸、视频与命名配置资产保持在同一区域，避免只恢复配置却丢失背景；备份工具无需硬编码插件路径（#50）。
 - **网络**：只有当用户自己粘贴 http/https 图片或视频网址并点击「应用」时才发起一次出站下载；无遥测、无其它外部调用。
 - **Shell / native**：无。不用 `child_process`、不加载 native 模块、不运行动态下载的二进制。
 - **HTTP 面**：只在本机 dsh web 服务下注册 `/dsh-any-background/{video,wallpaper,font,rotation/file,profile-asset}`（GET/HEAD 流式）与对应媒体 `*/upload` POST 路由，以及专用 RPC 通道 `/dsh-any-background`；不新增对外监听端口。
@@ -154,14 +156,13 @@ pnpm dsh web
 
 ## 更新记录
 
+### 0.5.7
+- 适配 DSH `0.4.1-alpha.2`：核对搜索行拆分后的原生状态结构、布局、模块/slot、主题令牌与写入鉴权，并完成隔离无头浏览器宿主测试。
+- 在 manifest 声明 `dsh.dataDirs` v2，使备份与迁移工具能发现完整外观数据并自动跳过临时文件（#50、#51）。
+
 ### 0.5.6
 - 适配 DSH `0.4.0-alpha.1`：改用新版插件管理页的工作区选择器；所有 RPC 与上传写路由要求已认证 Peer 为 owner，同时保留对非 owner 的拒绝。
 - 命名配置会保存完整背景：图片/视频字节进入内容寻址的配置资产库，生成背景保存参数；切换配置时无需重新选择壁纸（#49）。主题导出/导入也会携带这些配置背景资产。
-
-### 0.5.5
-- 将 DSH 最低支持版本提高到 `0.2.2-alpha.2`；移除更早宿主适配器、声明与旧结构选择器回退。
-- 适配 DSH `0.3.0-rc.2`。缩短版本声明并同步 `dsh-home-paths` 依赖，修复 dshmarket 将 0.3 误判为不兼容的问题（#47）。
-- 修复主题导航图标、窄屏英文标签被裁切、默认主题下按钮文字与底色相同的问题。启用减少动态效果时，切换页面不再等待卡片动画。详见[宿主适配指南](docs/host-adaptation.md)。
 
 ## 许可
 
